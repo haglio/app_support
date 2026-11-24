@@ -10,6 +10,7 @@ import uuid
 
 import pytest
 from eventually import eventually
+from windows_never_shown import _a_window_never_shown
 
 from app_support.win32 import (
     _PROPERTYKEY,
@@ -475,20 +476,6 @@ class TestAShortcutWrittenOnWindows:
 _EXAMPLE_APP = TaskbarApp(name="Example - preview of a feature",
                           icon=pathlib.Path(r"C:\example\preview.ico"),
                           relaunch=r'wscript.exe "C:\example\launch.vbs"')
-
-
-def _a_window_never_shown():
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.CreateWindowExW.restype = ctypes.c_void_p
-    user32.CreateWindowExW.argtypes = [
-        ctypes.c_ulong, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_ulong,
-        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
-    user32.DestroyWindow.argtypes = [ctypes.c_void_p]
-    hwnd = user32.CreateWindowExW(0, "STATIC", "Example", 0, 0, 0, 1, 1,
-                                  None, None, None, None)
-    assert hwnd, ctypes.get_last_error()
-    return hwnd, lambda: user32.DestroyWindow(hwnd)
 
 
 def _what_the_taskbar_reads_off(hwnd) -> dict[str, str | None]:
