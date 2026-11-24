@@ -4,6 +4,7 @@ import subprocess
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -131,3 +132,53 @@ def ffprobe_answering(answers: dict[str, str]):
 
 def ffprobe_missing():
     return patch("app_support.video_probe.run_process_tree", side_effect=FileNotFoundError("ffprobe"))
+
+
+@dataclass
+class StandInWindows:
+    on_top: set[int] = field(default_factory=set)
+    minimized: set[int] = field(default_factory=set)
+    hidden: set[int] = field(default_factory=set)
+    out_of_alt_tab: set[int] = field(default_factory=set)
+    children: dict[int, int] = field(default_factory=dict)
+    done: list[tuple] = field(default_factory=list)
+    stacked: list[int] = field(default_factory=list)
+
+    def root_of(self, hwnd):
+        return self.children.get(hwnd, hwnd)
+
+    def is_shown(self, hwnd):
+        return hwnd not in self.hidden
+
+    def is_minimized(self, hwnd):
+        return hwnd in self.minimized
+
+    def top_to_bottom(self, hwnds):
+        return sorted(hwnds, key=lambda hwnd: self.stacked.index(hwnd) if hwnd in self.stacked else len(self.stacked))
+
+    def is_on_top(self, hwnd):
+        return hwnd in self.on_top
+
+    def kept_out_of_alt_tab(self, hwnd):
+        return hwnd in self.out_of_alt_tab
+
+    def keep_out_of_alt_tab(self, hwnd):
+        self.out_of_alt_tab.add(hwnd)
+        self.done.append(("out of alt-tab", hwnd))
+
+    def let_back_into_alt_tab(self, hwnd):
+        self.out_of_alt_tab.discard(hwnd)
+        self.done.append(("into alt-tab", hwnd))
+
+    def restore_without_activating(self, hwnd):
+        self.minimized.discard(hwnd)
+        self.done.append(("restore", hwnd))
+
+    def stack_under(self, hwnd, above):
+        self.done.append(("under", hwnd, above))
+
+    def raise_over_every_window_not_on_top(self, hwnd):
+        self.done.append(("raise", hwnd))
+
+    def stacking(self):
+        return [step for step in self.done if step[0] in ("under", "raise")]

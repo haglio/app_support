@@ -3,15 +3,20 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import hashlib
+import logging
 import os
+import threading
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import copyable_alert
+from app_support.win32_loader import win_functype
 from app_support.work_on_this import WorkOnThis
+
+logger = logging.getLogger(__name__)
 
 if os.name == "nt":
     import winreg
@@ -428,7 +433,11 @@ _VTBL_ITL_HR_INIT = 3
 _VTBL_ITL3_SET_OVERLAY_ICON = 18
 
 
-def take_the_overlay_icon_off(hwnd: int, *, ole32=_ole32) -> None:
+_VTBL_ITL_ADD_TAB, _VTBL_ITL_DELETE_TAB = 4, 5
+
+
+@contextlib.contextmanager
+def _the_taskbar(ole32):
     with _apartment(ole32) as com:
         taskbar = ctypes.c_void_p()
         hr = com.CoCreateInstance(
@@ -440,13 +449,31 @@ def take_the_overlay_icon_off(hwnd: int, *, ole32=_ole32) -> None:
             hr = _vtbl_call(taskbar.value, _VTBL_ITL_HR_INIT, ctypes.HRESULT)(taskbar.value)
             if hr < 0:
                 raise _hresult_refusal_for_the_caller_to_weigh("ITaskbarList::HrInit", hr)
-            hr = _vtbl_call(taskbar.value, _VTBL_ITL3_SET_OVERLAY_ICON, ctypes.HRESULT,
-                            wintypes.HWND, wintypes.HICON, wintypes.LPCWSTR)(
-                taskbar.value, hwnd, None, None)
-            if hr < 0:
-                raise _hresult_refusal_for_the_caller_to_weigh("ITaskbarList3::SetOverlayIcon", hr)
+            yield taskbar.value
         finally:
             _release(taskbar.value)
+
+
+def take_the_overlay_icon_off(hwnd: int, *, ole32=_ole32) -> None:
+    with _the_taskbar(ole32) as taskbar:
+        hr = _vtbl_call(taskbar, _VTBL_ITL3_SET_OVERLAY_ICON, ctypes.HRESULT,
+                        wintypes.HWND, wintypes.HICON, wintypes.LPCWSTR)(taskbar, hwnd, None, None)
+        if hr < 0:
+            raise _hresult_refusal_for_the_caller_to_weigh("ITaskbarList3::SetOverlayIcon", hr)
+
+
+def put_the_taskbar_button_back(hwnd: int, *, ole32=_ole32) -> None:
+    with _the_taskbar(ole32) as taskbar:
+        hr = _vtbl_call(taskbar, _VTBL_ITL_ADD_TAB, ctypes.HRESULT, wintypes.HWND)(taskbar, hwnd)
+        if hr < 0:
+            raise _hresult_refusal_for_the_caller_to_weigh("ITaskbarList::AddTab", hr)
+
+
+def take_the_taskbar_button_off(hwnd: int, *, ole32=_ole32) -> None:
+    with _the_taskbar(ole32) as taskbar:
+        hr = _vtbl_call(taskbar, _VTBL_ITL_DELETE_TAB, ctypes.HRESULT, wintypes.HWND)(taskbar, hwnd)
+        if hr < 0:
+            raise _hresult_refusal_for_the_caller_to_weigh("ITaskbarList::DeleteTab", hr)
 
 
 _TASKBAR_APPS = r"Software\Haglio\TaskbarApps"
@@ -841,3 +868,168 @@ def stack_just_above(own: int, beneath: int, *, user32=_user32) -> bool:
     if not above or _kept_on_top(user, above) != on_top:
         above = _HWND_TOPMOST if on_top else _HWND_TOP
     return bool(place(own, above, 0, 0, 0, 0, flags))
+
+
+_GA_ROOT = 2
+_WS_EX_TOOLWINDOW, _WS_EX_APPWINDOW = 0x00000080, 0x00040000
+_SWP_NOZORDER, _SWP_FRAMECHANGED = 0x0004, 0x0020
+_SW_SHOWNOACTIVATE = 4
+_STACKING = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_NOOWNERZORDER
+
+class Win32Windows:
+    def __init__(self, *, user32=_user32, ole32=_ole32) -> None:
+        user = user32()
+        self._ole32 = ole32
+        self._ancestor = _declare(user, "GetAncestor", wintypes.HWND, wintypes.HWND, wintypes.UINT)
+        self._visible = _declare(user, "IsWindowVisible", wintypes.BOOL, wintypes.HWND)
+        self._iconic = _declare(user, "IsIconic", wintypes.BOOL, wintypes.HWND)
+        self._style = _declare(user, "GetWindowLongPtrW", ctypes.c_ssize_t, wintypes.HWND,
+                               ctypes.c_int)
+        self._set_style = _declare(user, "SetWindowLongPtrW", ctypes.c_ssize_t, wintypes.HWND,
+                                   ctypes.c_int, ctypes.c_ssize_t)
+        self._place = _declare(user, "SetWindowPos", wintypes.BOOL, wintypes.HWND, wintypes.HWND,
+                               ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                               wintypes.UINT)
+        self._show = _declare(user, "ShowWindow", wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+        self._window_at = _declare(user, "GetWindow", wintypes.HWND, wintypes.HWND, wintypes.UINT)
+        self._top_window = _declare(user, "GetTopWindow", wintypes.HWND, wintypes.HWND)
+
+    def root_of(self, hwnd: int) -> int:
+        return self._ancestor(hwnd, _GA_ROOT) or 0
+
+    def is_shown(self, hwnd: int) -> bool:
+        return bool(self._visible(hwnd))
+
+    def is_minimized(self, hwnd: int) -> bool:
+        return bool(self._iconic(hwnd))
+
+    def is_on_top(self, hwnd: int) -> bool:
+        return bool(self._style(hwnd, _GWL_EXSTYLE) & _WS_EX_TOPMOST)
+
+    def kept_out_of_alt_tab(self, hwnd: int) -> bool:
+        style = self._style(hwnd, _GWL_EXSTYLE)
+        return bool(style & _WS_EX_TOOLWINDOW) and not style & _WS_EX_APPWINDOW
+
+    def keep_out_of_alt_tab(self, hwnd: int) -> None:
+        style = self._style(hwnd, _GWL_EXSTYLE)
+        self._set_style(hwnd, _GWL_EXSTYLE, (style | _WS_EX_TOOLWINDOW) & ~_WS_EX_APPWINDOW)
+        self._frame_changed(hwnd)
+        self._tell_the_taskbar(take_the_taskbar_button_off, hwnd)
+
+    def let_back_into_alt_tab(self, hwnd: int) -> None:
+        style = self._style(hwnd, _GWL_EXSTYLE)
+        self._set_style(hwnd, _GWL_EXSTYLE, (style | _WS_EX_APPWINDOW) & ~_WS_EX_TOOLWINDOW)
+        self._frame_changed(hwnd)
+        self._tell_the_taskbar(put_the_taskbar_button_back, hwnd)
+
+    def _frame_changed(self, hwnd: int) -> None:
+        self._place(hwnd, 0, 0, 0, 0, 0,
+                    _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE
+                    | _SWP_FRAMECHANGED)
+
+    def _tell_the_taskbar(self, tell, hwnd: int) -> None:
+        try:
+            tell(hwnd, ole32=self._ole32)
+        except OSError as refusal:
+            logger.warning("The taskbar refused %s for window %d: %s", tell.__name__, hwnd, refusal)
+
+    def top_to_bottom(self, hwnds: Sequence[int]) -> list[int]:
+        wanted, found = set(hwnds), []
+        hwnd = (self._top_window(None) or 0) if wanted else 0
+        while hwnd and len(found) < len(wanted):
+            if hwnd in wanted:
+                found.append(hwnd)
+            hwnd = self._window_at(hwnd, _GW_HWNDNEXT) or 0
+        return found + [hwnd for hwnd in hwnds if hwnd not in found]
+
+    def restore_without_activating(self, hwnd: int) -> None:
+        self._show(hwnd, _SW_SHOWNOACTIVATE)
+
+    def stack_under(self, hwnd: int, above: int) -> None:
+        self._place(hwnd, above, 0, 0, 0, 0, _STACKING)
+
+    def raise_over_every_window_not_on_top(self, hwnd: int) -> None:
+        self._place(hwnd, _HWND_TOPMOST, 0, 0, 0, 0, _STACKING)
+        self._place(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0, _STACKING)
+
+
+EVENT_SYSTEM_FOREGROUND = 0x0003
+WINEVENT_OUTOFCONTEXT = 0x0000
+_WM_USER, _WM_QUIT, _PM_NOREMOVE = 0x0400, 0x0012, 0x0000
+_STOP_WAIT_S = 2.0
+
+_WINEVENTPROC = win_functype(
+    None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND, wintypes.LONG, wintypes.LONG,
+    wintypes.DWORD, wintypes.DWORD)
+
+OnEvent = Callable[[int, int, int], None]
+
+
+class DesktopEventWatch:
+    def __init__(self, ranges: Iterable[tuple[int, int]], on_event: OnEvent, *,
+                 flags: int = WINEVENT_OUTOFCONTEXT, name: str = "desktop-event-watch",
+                 user32=_user32) -> None:
+        self._ranges = tuple(ranges)
+        self._on_event = on_event
+        self._flags = flags
+        self._user32 = user32
+        self._callback = _WINEVENTPROC(self._heard)
+        self._listening = threading.Event()
+        self._thread_id = 0
+        self._thread = threading.Thread(target=self._listen, daemon=True, name=name)
+
+    def start(self) -> None:
+        self._thread.start()
+        self._listening.wait()
+
+    def stop(self) -> None:
+        if not self._thread.is_alive():
+            return
+        post = _declare(self._user32(), "PostThreadMessageW", wintypes.BOOL, wintypes.DWORD,
+                        wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        post(self._thread_id, _WM_QUIT, 0, 0)
+        self._thread.join(timeout=_STOP_WAIT_S)
+
+    def _listen(self) -> None:
+        user = self._user32()
+        message = wintypes.MSG()
+        peek = _declare(user, "PeekMessageW", wintypes.BOOL, ctypes.POINTER(wintypes.MSG),
+                        wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT)
+        hook = _declare(user, "SetWinEventHook", wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
+                        wintypes.HMODULE, _WINEVENTPROC, wintypes.DWORD, wintypes.DWORD,
+                        wintypes.DWORD)
+        unhook = _declare(user, "UnhookWinEvent", wintypes.BOOL, wintypes.HANDLE)
+        get = _declare(user, "GetMessageW", wintypes.BOOL, ctypes.POINTER(wintypes.MSG),
+                       wintypes.HWND, wintypes.UINT, wintypes.UINT)
+        translate = _declare(user, "TranslateMessage", wintypes.BOOL, ctypes.POINTER(wintypes.MSG))
+        dispatch = _declare(user, "DispatchMessageW", ctypes.c_ssize_t, ctypes.POINTER(wintypes.MSG))
+        hooks: list[int] = []
+        try:
+            peek(ctypes.byref(message), None, _WM_USER, _WM_USER, _PM_NOREMOVE)
+            self._thread_id = _declare(_kernel32(), "GetCurrentThreadId", wintypes.DWORD)()
+            hooks = [hook(first, last, None, self._callback, 0, 0, self._flags)
+                     for first, last in self._ranges]
+        finally:
+            self._listening.set()
+        try:
+            while get(ctypes.byref(message), None, 0, 0) > 0:
+                translate(ctypes.byref(message))
+                dispatch(ctypes.byref(message))
+        finally:
+            for each in hooks:
+                if each:
+                    unhook(each)
+
+    def _heard(self, _hook, event, hwnd, id_object, _id_child, _thread, _ms) -> None:
+        try:
+            self._on_event(event, hwnd or 0, id_object)
+        except Exception:
+            logger.exception("A desktop event's handler failed")
+
+
+def watch_the_foreground(on_foreground: Callable[[int], None], *,
+                         user32=_user32) -> DesktopEventWatch:
+    return DesktopEventWatch(
+        [(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND)],
+        lambda _event, hwnd, _object: on_foreground(hwnd),
+        name="foreground-watch", user32=user32)
