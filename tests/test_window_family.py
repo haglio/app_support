@@ -101,6 +101,14 @@ def test_a_window_not_on_top_rises_over_other_programs_when_an_on_top_one_is_pic
     assert windows.stacking() == [("under", MAIN, DASHBOARD), ("raise", BROWSER)]
 
 
+def test_bringing_them_forward_says_what_became_of_each_window():
+    windows = StandInWindows(minimized={MAIN, PORTRAIT}, hidden={BROWSER})
+    family = _family(DASHBOARD, MAIN, PORTRAIT, BROWSER, may_bring_back=lambda hwnd: hwnd != PORTRAIT)
+    assert dict(bring_forward_with(family, windows, DASHBOARD)) == {
+        MAIN: "brought back and brought forward", PORTRAIT: "left minimized",
+        BROWSER: "left hidden"}
+
+
 def test_picking_a_window_puts_the_others_back_out_of_alt_tab():
     windows = StandInWindows()
     bring_forward_with(_family(DASHBOARD, BROWSER), windows, DASHBOARD)
@@ -137,6 +145,15 @@ class TestOnRealWindows:
         finally:
             destroy()
             destroy_other()
+
+    def test_a_window_another_owns_reads_as_the_window_that_owns_it(self):
+        owner, destroy_owner = _a_window_never_shown(ex_style=WS_EX_APPWINDOW)
+        owned, destroy_owned = _a_window_never_shown(owner=owner)
+        try:
+            assert Win32Windows().root_of(owned) == owner
+        finally:
+            destroy_owned()
+            destroy_owner()
 
 
 def test_the_foreground_watch_starts_and_stops():
