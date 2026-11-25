@@ -48,19 +48,24 @@ def let_back_into_alt_tab(family: WindowFamily, windows: Windows) -> None:
             windows.let_back_into_alt_tab(hwnd)
 
 
-def bring_forward_with(family: WindowFamily, windows: Windows, foreground: int) -> bool:
+def bring_forward_with(family: WindowFamily, windows: Windows,
+                       foreground: int) -> list[tuple[int, str]] | None:
     picked = windows.root_of(foreground) if foreground else 0
     in_the_family = family.present()
     if picked not in in_the_family:
-        return False
+        return None
     keep_out_of_alt_tab(family, windows)
     picked_on_top = windows.is_on_top(picked)
     last_in_the_chain = picked
+    what_became: list[tuple[int, str]] = []
     for hwnd in windows.top_to_bottom([hwnd for hwnd in in_the_family if hwnd != picked]):
         if not windows.is_shown(hwnd):
+            what_became.append((hwnd, "left hidden"))
             continue
-        if windows.is_minimized(hwnd):
+        brought_back = windows.is_minimized(hwnd)
+        if brought_back:
             if not family.may_bring_back(hwnd):
+                what_became.append((hwnd, "left minimized"))
                 continue
             windows.restore_without_activating(hwnd)
         on_top = windows.is_on_top(hwnd)
@@ -69,4 +74,6 @@ def bring_forward_with(family: WindowFamily, windows: Windows, foreground: int) 
             last_in_the_chain = hwnd
         elif not on_top:
             windows.raise_over_every_window_not_on_top(hwnd)
-    return True
+        what_became.append(
+            (hwnd, "brought back and brought forward" if brought_back else "brought forward"))
+    return what_became

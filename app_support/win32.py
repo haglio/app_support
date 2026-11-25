@@ -871,6 +871,7 @@ def stack_just_above(own: int, beneath: int, *, user32=_user32) -> bool:
 
 
 _GA_ROOT = 2
+_GW_OWNER = 4
 _WS_EX_TOOLWINDOW, _WS_EX_APPWINDOW = 0x00000080, 0x00040000
 _SWP_NOZORDER, _SWP_FRAMECHANGED = 0x0004, 0x0020
 _SW_SHOWNOACTIVATE = 4
@@ -895,7 +896,10 @@ class Win32Windows:
         self._top_window = _declare(user, "GetTopWindow", wintypes.HWND, wintypes.HWND)
 
     def root_of(self, hwnd: int) -> int:
-        return self._ancestor(hwnd, _GA_ROOT) or 0
+        root = self._ancestor(hwnd, _GA_ROOT) or 0
+        while owner := (self._window_at(root, _GW_OWNER) or 0) if root else 0:
+            root = owner
+        return root
 
     def is_shown(self, hwnd: int) -> bool:
         return bool(self._visible(hwnd))
