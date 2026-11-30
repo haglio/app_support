@@ -7,7 +7,14 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app_support.pcloud.api import CloudFile, FileLink, PCloud, PCloudRefused, read_span
+from app_support.pcloud.api import (
+    CloudFile,
+    FileLink,
+    PCloud,
+    PCloudRefused,
+    read_exact_span,
+    read_span,
+)
 from app_support.pcloud.chunks import ChunkStore
 
 logger = logging.getLogger(__name__)
@@ -16,13 +23,8 @@ CHUNK_BYTES = 4 * 1024 * 1024
 LINK_RENEWED_THIS_LONG_BEFORE_IT_EXPIRES_S = 60
 A_LISTING_IS_ASKED_AGAIN_AFTER_S = 600
 A_LISTING_LACKING_A_FILE_IS_ASKED_AGAIN_AFTER_S = 2
-_PCLOUDS_NO_SUCH_FOLDER = 2005
 ANOTHER_WRITERS_CHUNK_IS_LOOKED_FOR_EVERY_S = 0.02
 A_DOWNLOADS_ATTEMPTS = 3
-
-
-class WrongLength(OSError):
-    pass
 
 
 class NotInPCloud(LookupError):
@@ -70,7 +72,7 @@ class Fetcher:
         try:
             listed = self._pcloud.list_folder(folder)
         except PCloudRefused as refused:
-            if refused.code != _PCLOUDS_NO_SUCH_FOLDER:
+            if not refused.finds_no_such_folder:
                 raise
             listed = {}
         with self._lock:
@@ -157,10 +159,7 @@ class Fetcher:
         return self._span(entry, start, stop)
 
     def _span(self, entry: Entry, start: int, stop: int) -> bytes:
-        data = self._read(self._link(entry.fileid).url, start, stop)
-        if len(data) != stop - start:
-            raise WrongLength(f"{entry.path} answered {len(data)} bytes for {start}-{stop}")
-        return data
+        return read_exact_span(self._link(entry.fileid).url, start, stop, read=self._read)
 
     def _link(self, fileid: int) -> FileLink:
         with self._lock:

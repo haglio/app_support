@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from app_support.pcloud.places import library_in_pcloud
+from app_support.pcloud.sign_in import save_login, the_computers_login
+from app_support.pcloud.testing import FakePCloud
 from app_support.sanitize import blocklist_path
 
 
@@ -30,3 +33,9 @@ class Computer:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(terms, encoding="utf-8")
         return path
+
+    def list_in_pcloud(self) -> str:
+        return f"{library_in_pcloud(self.library)}/app_data/sanitize/blocklist.txt"
+
+    def sign_in_to(self, cloud: FakePCloud, *, auth: str | None = None) -> None:
+        save_login(the_computers_login(), api_host=cloud.origin, auth=cloud.auth if auth is None else auth)

@@ -136,13 +136,14 @@ class ListUnreadable(Exception):
 
 def the_computers_terms() -> list[str] | None:
     try:
-        path = blocklist_path()
+        library = haglio_settings.the_computers_library()
     except (haglio_settings.MissingSetting, ValueError) as unusable:
         raise ListUnreadable(f"the Haglio settings do not say where the library is: {unusable}") from unusable
-    if path is None:
+    if library is None:
         return None
+    path = library / _WHERE_IN_THE_LIBRARY
     try:
-        terms = load_blocklist(path)
+        terms = _terms_in(_the_lists_text(library))
     except OSError as unreadable:
         raise ListUnreadable(f"the blocklist at {path} cannot be read ({unreadable})") from unreadable
     if not terms:
@@ -150,9 +151,19 @@ def the_computers_terms() -> list[str] | None:
     return terms
 
 
+def _the_lists_text(library: Path) -> str:
+    from app_support.sanitize.through_pcloud import the_lists_text  # noqa: PLC0415
+    through_pcloud = the_lists_text(library, _WHERE_IN_THE_LIBRARY.as_posix())
+    return (library / _WHERE_IN_THE_LIBRARY).read_text(encoding="utf-8") if through_pcloud is None else through_pcloud
+
+
 def load_blocklist(path: Path) -> list[str]:
+    return _terms_in(path.read_text(encoding="utf-8"))
+
+
+def _terms_in(text: str) -> list[str]:
     terms: list[str] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         line = raw.strip()
         if line and not line.startswith("#"):
             terms.append(line)
