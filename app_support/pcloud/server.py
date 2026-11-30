@@ -56,7 +56,7 @@ class LoopbackServer:
         start, stop = _begun(handler, entry.size)
         sent = {True: 0, False: 0}
         first_byte_after_s = None
-        for index in range(start // self._chunk_bytes, (stop - 1) // self._chunk_bytes + 1):
+        for index in entry.chunks_holding(start, stop, self._chunk_bytes):
             begins = index * self._chunk_bytes
             self._plan_what_follows(entry, index)
             held = self._fetcher.holds(entry, index)
@@ -94,10 +94,10 @@ class LoopbackServer:
                 start += len(piece)
 
     def _plan_what_follows(self, entry: Entry, index: int) -> None:
-        last = (entry.size - 1) // self._chunk_bytes
         owner = f"reading {entry.key}"
-        self._fetcher.plan(owner, [(entry, following) for following in range(index + 1, min(last, index + READ_AHEAD_CHUNKS) + 1)],
-                           being_read=True)
+        following = entry.chunks_holding((index + 1) * self._chunk_bytes, (index + 1 + READ_AHEAD_CHUNKS) * self._chunk_bytes,
+                                         self._chunk_bytes)
+        self._fetcher.plan(owner, [(entry, later) for later in following], being_read=True)
         with self._lock:
             self._read_ahead[owner] = None
             self._read_ahead.move_to_end(owner)

@@ -11,7 +11,6 @@ from app_support.pcloud.api import (
     CloudFile,
     FileLink,
     PCloud,
-    PCloudRefused,
     read_exact_span,
     read_span,
 )
@@ -38,6 +37,9 @@ class Entry:
     size: int
     key: str
     duration_s: float | None = None
+
+    def chunks_holding(self, start: int, stop: int, chunk_bytes: int) -> range:
+        return range(start // chunk_bytes, (min(max(start + 1, stop), self.size) - 1) // chunk_bytes + 1)
 
 
 class Fetcher:
@@ -69,12 +71,7 @@ class Fetcher:
             known = self._listings.get(folder)
         if known is not None and self._now() - known[1] < kept_for_s:
             return known[0]
-        try:
-            listed = self._pcloud.list_folder(folder)
-        except PCloudRefused as refused:
-            if not refused.finds_no_such_folder:
-                raise
-            listed = {}
+        listed = self._pcloud.list_folder(folder)
         with self._lock:
             self._listings[folder] = (listed, self._now())
         return listed

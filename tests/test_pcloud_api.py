@@ -19,12 +19,18 @@ def _answering(answer: dict):
 
 
 def test_an_answer_pcloud_refused_raises_its_code_and_message_since_pcloud_answers_every_call_with_http_200():
-    get, _ = _answering({"result": 2005, "error": "Directory does not exist."})
+    get, _ = _answering({"result": 2003, "error": "Access denied."})
 
     with pytest.raises(PCloudRefused) as refused:
-        PCloud("api.example.test", auth="made-up-token", get=get).list_folder("/library/gone")
+        PCloud("api.example.test", auth="made-up-token", get=get).list_folder("/library/locked")
 
-    assert (refused.value.code, str(refused.value)) == (2005, "pCloud refused listfolder: Directory does not exist. (2005)")
+    assert (refused.value.code, str(refused.value)) == (2003, "pCloud refused listfolder: Access denied. (2003)")
+
+
+def test_a_folder_pcloud_says_does_not_exist_lists_as_holding_nothing():
+    get, _ = _answering({"result": 2005, "error": "Directory does not exist."})
+
+    assert PCloud("api.example.test", auth="made-up-token", get=get).list_folder("/library/gone") == {}
 
 
 def test_an_answer_that_is_not_pclouds_such_as_a_hotels_sign_in_page_is_read_as_pcloud_not_being_reached():

@@ -153,8 +153,14 @@ def the_computers_terms() -> list[str] | None:
 
 def _the_lists_text(library: Path) -> str:
     from app_support.sanitize.through_pcloud import the_lists_text  # noqa: PLC0415
+    on_this_disk = library / _WHERE_IN_THE_LIBRARY
     through_pcloud = the_lists_text(library, _WHERE_IN_THE_LIBRARY.as_posix())
-    return (library / _WHERE_IN_THE_LIBRARY).read_text(encoding="utf-8") if through_pcloud is None else through_pcloud
+    if through_pcloud is None:
+        return on_this_disk.read_text(encoding="utf-8")
+    try:
+        return f"{through_pcloud}\n{on_this_disk.read_text(encoding='utf-8')}"
+    except OSError:
+        return through_pcloud
 
 
 def load_blocklist(path: Path) -> list[str]:
@@ -162,12 +168,12 @@ def load_blocklist(path: Path) -> list[str]:
 
 
 def _terms_in(text: str) -> list[str]:
-    terms: list[str] = []
+    terms: dict[str, None] = {}
     for raw in text.splitlines():
         line = raw.strip()
         if line and not line.startswith("#"):
-            terms.append(line)
-    return terms
+            terms[line] = None
+    return list(terms)
 
 
 def _scan_name(path: str, matchers: Sequence[_Matcher]) -> tuple[str, list[Violation]]:
