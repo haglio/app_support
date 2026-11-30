@@ -17,6 +17,7 @@ GENERATED = "generated"
 OUTSIDE, STARTING_FRAME, LEFT_OUT = "outside", "starting_frame", "left_out"
 NON_AI = "non_ai"
 MADE_ELSEWHERE = frozenset({OUTSIDE, STARTING_FRAME, LEFT_OUT, NON_AI})
+FAVORITE, _FAVORITE_BEFORE_ITS_RENAME = "favorite", "starred"
 
 
 def source_of(row: dict) -> str:
@@ -37,12 +38,21 @@ def database(db_path) -> Path:
 def rows(columns: Iterable[str], *, db_path, optional: Iterable[str] = ()) -> list[dict]:
     conn = connect_read_only(database(db_path))
     try:
-        present = {column[1] for column in conn.execute("PRAGMA table_info(generations)")}
-        selected = [*columns, *(name for name in optional if name in present)]
-        cursor = conn.execute(f"SELECT {', '.join(selected)} FROM generations")
-        return [dict(zip(selected, row, strict=True)) for row in cursor.fetchall()]
+        read = columns_read(conn, columns, optional=optional)
+        cursor = conn.execute(f"SELECT {', '.join(read.values())} FROM generations")
+        return [dict(zip(read, row, strict=True)) for row in cursor.fetchall()]
     finally:
         conn.close()
+
+
+def columns_read(conn: sqlite3.Connection, columns: Iterable[str], *,
+                 optional: Iterable[str] = ()) -> dict[str, str]:
+    present = {column[1] for column in conn.execute("PRAGMA table_info(generations)")}
+    stored_as = {name: name for name in present}
+    if FAVORITE not in present and _FAVORITE_BEFORE_ITS_RENAME in present:
+        stored_as[FAVORITE] = _FAVORITE_BEFORE_ITS_RENAME
+    return {**{name: stored_as.get(name, name) for name in columns},
+            **{name: stored_as[name] for name in optional if name in stored_as}}
 
 
 def output_names(row: dict) -> list[str]:
