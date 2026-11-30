@@ -10,6 +10,7 @@ import pytest
 from production_machine import git
 
 from app_support import haglio_settings
+from app_support.pcloud.testing import FakePCloud
 from app_support.sanitize import (
     ListUnreadable,
     blocklist_path,
@@ -19,6 +20,7 @@ from app_support.sanitize import (
     the_computers_terms,
 )
 from app_support.sanitize.guard import Violation, _fold, _matcher, build_parser, main
+from app_support.sanitize.through_pcloud import keep
 
 
 class TestFold:
@@ -267,6 +269,130 @@ class TestTheComputersTerms:
 
         with pytest.raises(ListUnreadable, match="do not say where the library is"):
             the_computers_terms()
+
+
+class TestTheListThroughPCloud:
+    def test_loading_the_check_as_every_suite_and_commit_does_loads_nothing_of_pcloud_until_a_list_is_read_through_it(
+            self):
+        loaded = subprocess.run(
+            [sys.executable, "-c", "import sys, app_support.sanitize; print(sorted(m for m in sys.modules if 'pcloud' in m))"],
+            capture_output=True, text=True, check=True)
+
+        assert loaded.stdout.strip() == "[]"
+
+    def test_a_computer_signed_in_to_pcloud_reads_the_one_list_from_pcloud_rather_than_from_its_disk(self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"# a comment\nalpha\nbeta gamma\n"}) as cloud:
+            computer.sign_in_to(cloud)
+
+            assert the_computers_terms() == ["alpha", "beta gamma"]
+
+    def test_the_list_last_read_from_pcloud_is_kept_and_read_while_pcloud_cannot_be_reached(self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+            the_computers_terms()
+
+        assert the_computers_terms() == ["alpha"]
+
+    def test_a_computer_that_cannot_reach_pcloud_and_kept_no_list_refuses_rather_than_let_any_word_through(
+            self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+
+        with pytest.raises(ListUnreadable, match="pCloud cannot be reached, and this computer has kept no copy"):
+            the_computers_terms()
+
+    def test_a_login_pcloud_refuses_is_refused_with_word_that_this_computer_has_to_sign_in_to_pcloud_again(
+            self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud, auth="a-login-pcloud-ended")
+
+            with pytest.raises(ListUnreadable, match="sign in to pCloud again"):
+                the_computers_terms()
+
+    @pytest.mark.parametrize("beside_it", [False, True], ids=["no-folder", "no-file"])
+    def test_a_pcloud_with_no_list_where_the_library_keeps_it_is_refused(self, computer, beside_it: bool):
+        computer.name_its_library()
+        files = {computer.list_in_pcloud().replace("blocklist.txt", "made up.txt"): b"alpha\n"} if beside_it else {}
+        with FakePCloud(files) as cloud:
+            computer.sign_in_to(cloud)
+
+            with pytest.raises(ListUnreadable, match="pCloud holds no blocklist at "):
+                the_computers_terms()
+
+    def test_a_list_pcloud_has_not_changed_since_it_was_kept_is_not_downloaded_again(self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+            read = [the_computers_terms(), the_computers_terms()]
+
+            assert (read, len(cloud.downloads)) == ([["alpha"], ["alpha"]], 1)
+
+    def test_a_list_changed_in_pcloud_since_it_was_kept_is_read_again_with_its_new_words(self, computer):
+        computer.name_its_library()
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+            the_computers_terms()
+            cloud.put(computer.list_in_pcloud(), b"alpha\nbeta\n")
+
+            assert the_computers_terms() == ["alpha", "beta"]
+
+    def test_a_list_that_arrives_cut_short_is_refused_rather_than_read_without_its_last_words(self, computer):
+        computer.name_its_library()
+        with _CutShort({computer.list_in_pcloud(): b"alpha\nbeta gamma\n"}) as cloud:
+            computer.sign_in_to(cloud)
+
+            with pytest.raises(ListUnreadable, match="pCloud cannot be reached"):
+                the_computers_terms()
+
+    def test_a_pcloud_login_that_cannot_be_read_is_refused_rather_than_read_as_no_login(self, computer):
+        computer.name_its_library()
+        (computer.home / ".haglio" / "pcloud_login.json").write_text("{not json", encoding="utf-8")
+
+        with pytest.raises(ListUnreadable, match="this computer's pCloud login cannot be read"):
+            the_computers_terms()
+
+    @pytest.mark.parametrize("refusal", [
+        PermissionError("another program holds the file open, as Windows refuses then"),
+        OSError(28, "No space left on device")], ids=["held-open", "disk-full"])
+    def test_a_kept_copy_that_cannot_be_replaced_is_left_as_it_was_with_nothing_left_beside_it(
+            self, tmp_path, refusal: OSError):
+        kept = tmp_path / "blocklist.txt"
+        kept.write_text("kept before\n", encoding="utf-8")
+
+        def refuse(_partial, _kept):
+            raise refusal
+
+        keep(kept, "fresh\n", replace=refuse)
+
+        assert (kept.read_text(encoding="utf-8"), [path.name for path in tmp_path.iterdir()]) == (
+            "kept before\n", ["blocklist.txt"])
+
+
+    def test_a_pcloud_that_refuses_to_hand_the_list_over_for_another_reason_is_refused_saying_what_it_said(
+            self, computer):
+        computer.name_its_library()
+        with _RefusesLinks({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+
+            with pytest.raises(ListUnreadable, match=r"pCloud refused to hand over the blocklist .*made-up refusal"):
+                the_computers_terms()
+
+
+class _RefusesLinks(FakePCloud):
+    def answer(self, method: str, query: dict[str, str]) -> dict:
+        if method == "getfilelink":
+            return {"result": 7002, "error": "made-up refusal"}
+        return super().answer(method, query)
+
+
+class _CutShort(FakePCloud):
+    def content_of(self, fileid: int) -> tuple[str, bytes]:
+        path, content = super().content_of(fileid)
+        return path, content[:-len(b"gamma\n")]
 
 
 class TestWhatTheHookSays:

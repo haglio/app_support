@@ -38,6 +38,10 @@ class PCloudRefused(Exception):
         # pCloud's 1000 (no login given) and 2000 (log in failed) both mean the login is no good.
         return self.code in (1000, 2000)
 
+    @property
+    def finds_no_such_folder(self) -> bool:
+        return self.code == 2005
+
 
 def _file_of(metadata: dict) -> CloudFile:
     # pCloud reads a video's running time itself and quotes it, as "5.03".
@@ -57,6 +61,17 @@ def _posted(url: str, body: bytes) -> bytes:
 
 def read_span(url: str, start: int, stop: int) -> bytes:
     return _fetched(urllib.request.Request(url, headers={"Range": f"bytes={start}-{stop - 1}"}))
+
+
+class WrongLength(OSError):
+    pass
+
+
+def read_exact_span(url: str, start: int, stop: int, *, read: Callable[[str, int, int], bytes] = read_span) -> bytes:
+    data = read(url, start, stop)
+    if len(data) != stop - start:
+        raise WrongLength(f"{url} answered {len(data)} bytes for {start}-{stop}")
+    return data
 
 
 class PCloud:
@@ -106,8 +121,15 @@ class PCloud:
         return _checked(method, self._post(f"{self._origin}/{method}", body))
 
 
+class NotPCloudsAnswer(OSError):
+    pass
+
+
 def _checked(method: str, answered: bytes) -> dict:
-    answer = json.loads(answered)
+    try:
+        answer = json.loads(answered)
+    except ValueError as garbled:
+        raise NotPCloudsAnswer(f"{method} was answered with something other than pCloud's answer") from garbled
     if answer["result"]:
         raise PCloudRefused(method, answer["result"], answer.get("error", ""), token=answer.get("token"),
                             has_devices=answer.get("hasdevices"))

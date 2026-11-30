@@ -27,6 +27,14 @@ def test_an_answer_pcloud_refused_raises_its_code_and_message_since_pcloud_answe
     assert (refused.value.code, str(refused.value)) == (2005, "pCloud refused listfolder: Directory does not exist. (2005)")
 
 
+def test_an_answer_that_is_not_pclouds_such_as_a_hotels_sign_in_page_is_read_as_pcloud_not_being_reached():
+    def get(_url: str) -> bytes:
+        return b"<html>sign in to the hotel's wifi</html>"
+
+    with pytest.raises(OSError, match="listfolder was answered with something other than pCloud's answer"):
+        PCloud("api.example.test", auth="made-up-token", get=get).list_folder("/library")
+
+
 def test_a_files_link_is_its_nearest_host_and_path_with_the_path_spelled_for_a_url():
     get, asked = _answering({"result": 0, "hosts": ["c1.example.test", "c2.example.test"],
                              "path": "/cB2/video one #2.mp4", "expires": 1767225600})
