@@ -11,7 +11,11 @@ from app_support import haglio_settings
 from app_support.pcloud.api import PCloudRefused
 from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import CHUNK_BYTES, Entry, Fetcher, NotInPCloud
-from app_support.pcloud.places import CloudPlaces
+from app_support.pcloud.places import (
+    CloudPlaces,
+    library_in_pcloud,
+    where_pcloud_drive_shows_pcloud,
+)
 from app_support.pcloud.server import LoopbackServer
 from app_support.pcloud.sign_in import signed_in_pcloud
 from app_support.threading_utils import start_daemon_thread
@@ -20,7 +24,6 @@ logger = logging.getLogger(__name__)
 
 WORKERS = 3
 PLAY_FROM_PCLOUD = "HAGLIO_PLAY_FROM_PCLOUD"
-PCLOUD_DRIVE = "P:/"
 _GIGABYTE = 1024 ** 3
 
 
@@ -148,4 +151,4 @@ def from_settings(*, environ: Mapping[str, str] = os.environ, settings: dict | N
 
 def _folders_kept_in_pcloud(settings: dict) -> dict[str, str]:
     root = Path(settings["library_root"])
-    return {str(root): "/" + "/".join(root.parts[1:]), PCLOUD_DRIVE: "/"}
+    return {str(root): library_in_pcloud(root), **{str(drive): "/" for drive in where_pcloud_drive_shows_pcloud()}}

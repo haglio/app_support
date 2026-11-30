@@ -10,7 +10,7 @@ from app_support.pcloud.api import PCloud
 from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import Fetcher
 from app_support.pcloud.library import PLAY_FROM_PCLOUD, PCloudLibrary, Wish, from_settings
-from app_support.pcloud.places import CloudPlaces
+from app_support.pcloud.places import CloudPlaces, library_in_pcloud
 from app_support.pcloud.testing import FakePCloud
 from app_support.threading_utils import wait_until
 
@@ -109,7 +109,7 @@ def test_playing_from_pcloud_is_off_unless_it_is_asked_for(tmp_path: Path):
 @pytest.mark.parametrize(("environ", "asked"), [({PLAY_FROM_PCLOUD: "1"}, {}), ({}, {"play_from_pcloud": True})])
 def test_asked_for_by_the_settings_or_by_a_preview_it_plays_the_librarys_files_from_pcloud_by_their_place_below_its_top(
         tmp_path: Path, environ: dict, asked: dict):
-    with FakePCloud({f"{tmp_path.as_posix()}/library/videos/video one.mp4": _CONTENT}) as cloud:
+    with FakePCloud({f"{library_in_pcloud(tmp_path / 'library')}/videos/video one.mp4": _CONTENT}) as cloud:
         library = from_settings(environ=environ, settings=_settings(tmp_path, **asked),
                                 login_file=_signed_in(tmp_path, cloud))
         with library, urllib.request.urlopen(library.playable(tmp_path / "library" / "videos" / "video one.mp4")) as answer:

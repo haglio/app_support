@@ -1,10 +1,22 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from app_support.mirrored_tree import relative_under
+
+
+def where_pcloud_drive_shows_pcloud() -> tuple[Path, ...]:
+    return Path("P:/"), Path.home() / "pCloud Drive"
+
+
+def library_in_pcloud(root: Path, *, pcloud_drives: Sequence[Path] | None = None) -> str:
+    for drive in where_pcloud_drive_shows_pcloud() if pcloud_drives is None else pcloud_drives:
+        inside = relative_under(root, drive, ask_the_disk=False)
+        if inside is not None:
+            return "/" + "/".join(inside.parts)
+    return "/" + "/".join(root.parts[1:])
 
 
 class CloudPlaces:
