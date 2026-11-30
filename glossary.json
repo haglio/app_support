@@ -1,0 +1,16 @@
+{
+  "things": [
+    {
+      "id": "favorite",
+      "thing": "an item or folder he has made a favorite, shown by a star",
+      "screen": ["Favorites", "Favorite"],
+      "his_word": "favorite; 'a star is how they are represented, but they should be known as favorites' (2026-11-30)",
+      "code_today": ["favorite"],
+      "code_word": "favorite",
+      "status": "ruled",
+      "ruled": "2026-11-30, his words",
+      "retired": ["starred", "unstarred", "unstar"],
+      "keep": ["\"starred\"", "ast.Starred"]
+    }
+  ]
+}
