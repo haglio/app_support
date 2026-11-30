@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import haglio_settings
+from app_support.file_channel import write_whole
 from app_support.pcloud.api import PCloudRefused
 from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import CHUNK_BYTES, Entry, Fetcher, NotInPCloud
@@ -71,11 +72,8 @@ class PCloudLibrary:
         entry = self._fetcher.entry(cloud)
         whole = self._store.whole(entry.key, path.suffix)
         if not whole.is_file():
-            partial = whole.with_name(f"{whole.name}.{os.getpid()}.partial")
-            partial.parent.mkdir(parents=True, exist_ok=True)
-            partial.write_bytes(b"".join(self._fetcher.chunk(entry, index)
-                                         for index in entry.chunks_holding(0, entry.size, self._chunk_bytes)))
-            os.replace(partial, whole)
+            write_whole(whole, b"".join(self._fetcher.chunk(entry, index)
+                                        for index in entry.chunks_holding(0, entry.size, self._chunk_bytes)))
         return whole
 
     def prefetch(self, owner: str, wishes: Sequence[Wish]) -> None:
@@ -138,7 +136,7 @@ def from_settings(*, environ: Mapping[str, str] = os.environ, settings: dict | N
         logger.warning("Playing from pCloud was asked for, but this computer has not signed in to pCloud")
         when_not_signed_in()
         return None
-    store = ChunkStore(Path(asked.get("cache_folder") or Path.home() / ".haglio" / "pcloud_cache"))
+    store = ChunkStore(Path(asked.get("cache_folder") or haglio_settings.the_computers_haglio_folder() / "pcloud_cache"))
     fetcher = Fetcher(pcloud, store)
     return PCloudLibrary(CloudPlaces(asked.get("folders") or _folders_kept_in_pcloud(settings)), fetcher, store,
                          cap_bytes=int(asked.get("cache_gigabytes", 20) * _GIGABYTE),

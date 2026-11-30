@@ -66,6 +66,17 @@ def test_trimming_takes_out_the_chunks_read_longest_ago_until_the_store_is_under
     assert [store.has(key, 0) for key in ("1-1", "2-2", "3-3")] == [True, False, True]
 
 
+def test_trimming_never_takes_a_whole_copy_still_being_written(tmp_path: Path):
+    store = ChunkStore(tmp_path)
+    being_written = store.whole("1-1", ".mp4").with_suffix(f".{12345}.tmp")
+    being_written.parent.mkdir(parents=True)
+    being_written.write_bytes(b"x" * 10)
+
+    store.trim(cap_bytes=0, keeping=set())
+
+    assert being_written.is_file()
+
+
 def test_trimming_never_takes_a_chunk_of_a_file_that_is_about_to_be_played(tmp_path: Path):
     store = ChunkStore(tmp_path)
     for key in ("1-1", "2-2", "3-3"):

@@ -363,6 +363,15 @@ def test_a_publish_keeps_the_line_endings_the_format_asks_for(tmp_path: Path):
     assert path.read_bytes() == b"one\r\ntwo\r\n"
 
 
+def test_bytes_are_published_whole_the_same_way_with_nothing_left_beside_them(tmp_path: Path):
+    path = tmp_path / "made up.bin"
+    path.write_bytes(b"old")
+
+    assert publish_whole(path, b"\x00new\xff") is True
+
+    assert (path.read_bytes(), [found.name for found in tmp_path.iterdir()]) == (b"\x00new\xff", ["made up.bin"])
+
+
 def test_a_rewrite_that_could_not_land_raises_since_an_unread_false_reads_as_landed(tmp_path: Path):
     path = tmp_path / "session.json"
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import os
-from collections.abc import Callable
 from pathlib import Path
 
+from app_support.file_channel import publish_whole
+from app_support.haglio_settings import the_computers_haglio_folder
 from app_support.pcloud.api import PCloud, PCloudRefused, read_exact_span
 from app_support.pcloud.places import library_in_pcloud
 from app_support.pcloud.sign_in import signed_in_pcloud
@@ -17,7 +17,7 @@ def the_lists_text(library: Path, where: str) -> str | None:
         raise ListUnreadable(f"this computer's pCloud login cannot be read ({type(garbled).__name__})") from None
     if pcloud is None:
         return None
-    kept = Path.home() / ".haglio" / "blocklist.txt"
+    kept = the_computers_haglio_folder() / "blocklist.txt"
     try:
         return _read_from_pcloud(pcloud, f"{library_in_pcloud(library)}/{where}", kept)
     except PCloudRefused as refused:
@@ -46,15 +46,5 @@ def _read_from_pcloud(pcloud: PCloud, cloud_path: str, kept: Path) -> str:
     except (OSError, UnicodeDecodeError) as failed:
         raise ListUnreadable(f"pCloud holds a version of the blocklist this computer has not kept, and it could not "
                              f"be read whole ({type(failed).__name__})") from None
-    keep(kept, text)
+    publish_whole(kept, text, newline="")
     return text
-
-
-def keep(kept: Path, text: str, *, replace: Callable[[Path, Path], None] = os.replace) -> None:
-    partial = kept.with_name(f"{kept.name}.{os.getpid()}.partial")
-    try:
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        partial.write_text(text, encoding="utf-8")
-        replace(partial, kept)
-    except OSError:
-        partial.unlink(missing_ok=True)
