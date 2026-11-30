@@ -6,7 +6,15 @@ import re
 from pathlib import PurePath
 
 from app_support.comfy_file_refs import frame_name
-from app_support.gallery_rows import OUTSIDE, VideoRows, file_entries, is_video_name, made_here
+from app_support.favorites import FAVORITE_KEY
+from app_support.gallery_rows import (
+    FAVORITE,
+    OUTSIDE,
+    VideoRows,
+    file_entries,
+    is_video_name,
+    made_here,
+)
 from app_support.video_action import STORED_ACTIONS_KEY
 from app_support.video_kind import classify
 from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, weight_for
@@ -14,7 +22,7 @@ from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, wei
 RECORD_COLUMNS = (
     "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
     "positive_prompt", "negative_prompt", "seed",
-    "recipe_category", "combined_labels", "starred",
+    "recipe_category", "combined_labels", FAVORITE,
     "watch_completions", "watch_skips", "watch_locks",
     "shape", "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
 )
@@ -129,7 +137,7 @@ class GalleryReading:
             shown["orientation"] = orientation
         shown["type"] = classify(genau=genau, excerpt=False, duration_seconds=(
             seconds if seconds is not None else row.get("video_seconds")))
-        record.update({"favorite": bool(row.get("starred")),
+        record.update({FAVORITE_KEY: bool(row.get(FAVORITE)),
                        WATCH_BLOCK: {**counts, WEIGHT_KEY: weight_for(counts)}})
         if row.get("genau_flipped"):
             record[GENAU_SECTION] = {FLIPPED: True}

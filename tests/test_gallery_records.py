@@ -57,8 +57,8 @@ def test_a_sites_video_carries_what_its_row_and_the_image_it_was_made_from_say()
         {"positive_prompt": "a quiet shore", "seed": "22", "model": "Image Model"})
 
 
-def test_a_record_carries_the_star_the_watch_counts_and_their_weight():
-    rows = [_outside("v1", f"{_KINO}/scene one.mp4", params={}, starred=1, watch_completions=3,
+def test_a_record_carries_whether_it_is_a_favorite_the_watch_counts_and_their_weight():
+    rows = [_outside("v1", f"{_KINO}/scene one.mp4", params={}, favorite=1, watch_completions=3,
                      watch_skips=0, watch_locks=0)]
 
     record = _record(rows, f"{_KINO}/scene one.mp4")
@@ -142,7 +142,7 @@ def test_a_video_no_row_holds_has_no_row():
 def test_the_columns_a_reader_must_ask_for_are_every_one_the_builder_reads():
     assert set(RECORD_COLUMNS) == {
         "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
-        "recipe_category", "combined_labels", "starred", "watch_completions", "watch_skips",
+        "recipe_category", "combined_labels", "favorite", "watch_completions", "watch_skips",
         "watch_locks", "shape", "video_seconds", "video_resolution", "video_aspect_ratio",
         "genau_flipped", "positive_prompt",
         "negative_prompt", "seed"}
