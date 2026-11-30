@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
-from app_support.pcloud.places import CloudPlaces
+from app_support.pcloud.places import CloudPlaces, library_in_pcloud
 
 
 def test_a_file_in_a_folder_kept_in_pcloud_has_that_folders_cloud_path_and_its_own_below_it(tmp_path: Path):
@@ -35,3 +35,17 @@ def test_a_cloud_path_leads_back_to_where_its_file_sits_on_this_computer(tmp_pat
 
 def test_a_cloud_path_in_no_folder_this_computer_keeps_leads_nowhere(tmp_path: Path):
     assert CloudPlaces({tmp_path / "library": "/the library"}).local_path_of("/elsewhere/video one.mp4") is None
+
+
+def test_a_library_inside_a_pcloud_drive_folder_sits_in_pcloud_at_its_place_inside_that_folder(tmp_path: Path):
+    drive = tmp_path / "pCloud Drive"
+
+    assert library_in_pcloud(drive / "made up" / "library", pcloud_drives=[drive]) == "/made up/library"
+
+
+def test_a_library_on_a_drive_of_its_own_sits_in_pcloud_at_its_place_below_that_drive_as_the_pc_keeps_it():
+    assert library_in_pcloud(PureWindowsPath("C:/made up/library"), pcloud_drives=[]) == "/made up/library"
+
+
+def test_unless_told_otherwise_a_library_is_looked_for_in_the_folder_pcloud_drive_shows_on_a_mac(computer):
+    assert library_in_pcloud(computer.home / "pCloud Drive" / "made up" / "library") == "/made up/library"
