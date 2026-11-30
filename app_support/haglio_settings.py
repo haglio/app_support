@@ -32,8 +32,12 @@ EXAMPLE: dict[str, Any] = {
 }
 
 
+def the_computers_haglio_folder() -> Path:
+    return Path.home() / ".haglio"
+
+
 def the_computers_own_file() -> Path:
-    return Path.home() / ".haglio" / "settings.json"
+    return the_computers_haglio_folder() / "settings.json"
 
 
 def settings_file() -> Path:

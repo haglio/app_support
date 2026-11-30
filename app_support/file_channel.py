@@ -36,7 +36,7 @@ def retried_while_held[T](
 
 def publish_whole(
     path: Path,
-    text: str,
+    content: str | bytes,
     *,
     newline: str | None = None,
     attempts: int = _ATTEMPTS_WHILE_HELD,
@@ -49,8 +49,11 @@ def publish_whole(
     mine = path.with_suffix(f".{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with mine.open("w", encoding="utf-8", newline=newline) as handle:
-            handle.write(text)
+        if isinstance(content, bytes):
+            mine.write_bytes(content)
+        else:
+            with mine.open("w", encoding="utf-8", newline=newline) as handle:
+                handle.write(content)
     except OSError:
         return False
     try:
@@ -64,14 +67,14 @@ def publish_whole(
 
 def write_whole(
     path: Path,
-    text: str,
+    content: str | bytes,
     *,
     newline: str | None = None,
     attempts: int = _ATTEMPTS_WHILE_HELD,
     delay_s: float = _DELAY_WHILE_HELD_S,
 ) -> None:
     if not publish_whole(
-        path, text, newline=newline, attempts=attempts, delay_s=delay_s
+        path, content, newline=newline, attempts=attempts, delay_s=delay_s
     ):
         raise OSError(f"could not replace {path}")
 

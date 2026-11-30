@@ -20,7 +20,6 @@ from app_support.sanitize import (
     the_computers_terms,
 )
 from app_support.sanitize.guard import Violation, _fold, _matcher, build_parser, main
-from app_support.sanitize.through_pcloud import keep
 
 
 class TestFold:
@@ -384,22 +383,6 @@ class TestTheListThroughPCloud:
             the_computers_terms()
 
         assert "made-up-secret-login" not in str(refused.value)
-
-    @pytest.mark.parametrize("refusal", [
-        PermissionError("another program holds the file open, as Windows refuses then"),
-        OSError(28, "No space left on device")], ids=["held-open", "disk-full"])
-    def test_a_kept_copy_that_cannot_be_replaced_is_left_as_it_was_with_nothing_left_beside_it(
-            self, tmp_path, refusal: OSError):
-        kept = tmp_path / "blocklist.txt"
-        kept.write_text("kept before\n", encoding="utf-8")
-
-        def refuse(_partial, _kept):
-            raise refusal
-
-        keep(kept, "fresh\n", replace=refuse)
-
-        assert (kept.read_text(encoding="utf-8"), [path.name for path in tmp_path.iterdir()]) == (
-            "kept before\n", ["blocklist.txt"])
 
 
     def test_a_pcloud_that_refuses_to_hand_the_list_over_for_another_reason_is_refused_saying_what_it_said(

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import haglio_settings
+from app_support.file_channel import write_whole
 from app_support.pcloud.api import PCloud, PCloudRefused
 
 SHORTEST_RECOVERY_CODE = 16
@@ -119,7 +120,7 @@ def _emailed_a_code(pcloud, email: str) -> Say:
 
 
 def the_computers_login() -> Path:
-    return Path.home() / ".haglio" / "pcloud_login.json"
+    return haglio_settings.the_computers_haglio_folder() / "pcloud_login.json"
 
 
 def signed_in_pcloud(login_file: Path | None = None) -> PCloud | None:
@@ -131,7 +132,4 @@ def signed_in_pcloud(login_file: Path | None = None) -> PCloud | None:
 
 
 def save_login(login_file: Path, *, api_host: str, auth: str) -> None:
-    login_file.parent.mkdir(parents=True, exist_ok=True)
-    partial = login_file.with_name(login_file.name + ".partial")
-    partial.write_text(json.dumps({"api_host": api_host, "auth": auth}), encoding="utf-8")
-    os.replace(partial, login_file)
+    write_whole(login_file, json.dumps({"api_host": api_host, "auth": auth}))

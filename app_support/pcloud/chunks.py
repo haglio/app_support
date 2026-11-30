@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 ABANDONED_AFTER_S = 60
+_BEING_WRITTEN = frozenset({".partial", ".tmp"})
 
 
 class Claim:
@@ -62,7 +63,7 @@ class ChunkStore:
         return Claim(partial, kept, self._now)
 
     def trim(self, *, cap_bytes: int, keeping: set[str], leave_free_bytes: int = 0) -> None:
-        held = [(path.stat(), path) for path in self._folder.glob("*/*") if path.suffix != ".partial"]
+        held = [(path.stat(), path) for path in self._folder.glob("*/*") if path.suffix not in _BEING_WRITTEN]
         if not held:
             return
         total = sum(stat.st_size for stat, _ in held)
