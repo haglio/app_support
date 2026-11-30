@@ -139,14 +139,20 @@ def test_a_video_no_row_holds_has_no_row():
     assert GalleryReading([]).row_of(f"{_KINO}/scene one.mp4") is None
 
 
+def test_a_row_an_app_still_keys_by_the_old_column_name_is_read_as_a_favorite():
+    rows = [_outside("v1", f"{_KINO}/scene one.mp4", params={}, starred=1)]
+
+    assert _record(rows, f"{_KINO}/scene one.mp4")["favorite"] is True
+
+
 def test_an_app_still_reading_the_favorite_column_by_its_old_name_finds_it_among_the_record_columns():
     assert "starred" in RECORD_COLUMNS
 
 
 def test_the_columns_a_reader_must_ask_for_are_every_one_the_builder_reads():
-    assert set(RECORD_COLUMNS) - {"starred"} == {
+    assert set(RECORD_COLUMNS) == {
         "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
-        "recipe_category", "combined_labels", "favorite", "watch_completions", "watch_skips",
+        "recipe_category", "combined_labels", "starred", "watch_completions", "watch_skips",
         "watch_locks", "shape", "video_seconds", "video_resolution", "video_aspect_ratio",
         "genau_flipped", "positive_prompt",
         "negative_prompt", "seed"}
