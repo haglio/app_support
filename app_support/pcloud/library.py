@@ -71,10 +71,10 @@ class PCloudLibrary:
         entry = self._fetcher.entry(cloud)
         whole = self._store.whole(entry.key, path.suffix)
         if not whole.is_file():
-            last = (entry.size - 1) // self._chunk_bytes
             partial = whole.with_name(f"{whole.name}.{os.getpid()}.partial")
             partial.parent.mkdir(parents=True, exist_ok=True)
-            partial.write_bytes(b"".join(self._fetcher.chunk(entry, index) for index in range(last + 1)))
+            partial.write_bytes(b"".join(self._fetcher.chunk(entry, index)
+                                         for index in entry.chunks_holding(0, entry.size, self._chunk_bytes)))
             os.replace(partial, whole)
         return whole
 
@@ -95,18 +95,14 @@ class PCloudLibrary:
         return self._fetcher.work_one()
 
     def _wanted(self, wishes: list[Wish]) -> list[tuple[Entry, int]]:
-        wanted: list[tuple[Entry, int]] = []
+        wanted: dict[tuple[Entry, int], None] = {}
         for wish in wishes:
             entry = self._entry_of(wish.path)
             if entry is None:
                 continue
-            last = (entry.size - 1) // self._chunk_bytes
             for start, stop in wish.spans(entry):
-                for index in range(start // self._chunk_bytes,
-                                   min(last, (max(start + 1, stop) - 1) // self._chunk_bytes) + 1):
-                    if (entry, index) not in wanted:
-                        wanted.append((entry, index))
-        return wanted
+                wanted.update(dict.fromkeys((entry, index) for index in entry.chunks_holding(start, stop, self._chunk_bytes)))
+        return list(wanted)
 
     def _entry_of(self, path: Path) -> Entry | None:
         cloud = self._places.cloud_path_of(path)

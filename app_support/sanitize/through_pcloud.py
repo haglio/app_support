@@ -14,7 +14,7 @@ def the_lists_text(library: Path, where: str) -> str | None:
     try:
         pcloud = signed_in_pcloud()
     except (ValueError, KeyError) as garbled:
-        raise ListUnreadable(f"this computer's pCloud login cannot be read ({garbled!r})") from garbled
+        raise ListUnreadable(f"this computer's pCloud login cannot be read ({type(garbled).__name__})") from None
     if pcloud is None:
         return None
     kept = Path.home() / ".haglio" / "blocklist.txt"
@@ -34,19 +34,18 @@ def the_lists_text(library: Path, where: str) -> str | None:
 
 def _read_from_pcloud(pcloud: PCloud, cloud_path: str, kept: Path) -> str:
     folder, _, name = cloud_path.rpartition("/")
-    try:
-        found = pcloud.list_folder(folder).get(name)
-    except PCloudRefused as refused:
-        if not refused.finds_no_such_folder:
-            raise
-        found = None
+    found = pcloud.list_folder(folder).get(name)
     if found is None:
         raise ListUnreadable(f"pCloud holds no blocklist at {cloud_path}")
     version = f"# pCloud's version of this list: {found.hash}\n"
     held = kept.read_text(encoding="utf-8") if kept.is_file() else ""
     if held.startswith(version):
         return held
-    text = version + read_exact_span(pcloud.file_link(found.fileid).url, 0, found.size).decode("utf-8")
+    try:
+        text = version + read_exact_span(pcloud.file_link(found.fileid).url, 0, found.size).decode("utf-8")
+    except (OSError, UnicodeDecodeError) as failed:
+        raise ListUnreadable(f"pCloud holds a version of the blocklist this computer has not kept, and it could not "
+                             f"be read whole ({type(failed).__name__})") from None
     keep(kept, text)
     return text
 

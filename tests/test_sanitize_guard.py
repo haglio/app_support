@@ -343,9 +343,22 @@ class TestTheListThroughPCloud:
     def test_a_list_that_arrives_cut_short_is_refused_rather_than_read_without_its_last_words(self, computer):
         computer.name_its_library()
         with _CutShort({computer.list_in_pcloud(): b"alpha\nbeta gamma\n"}) as cloud:
+            cloud.cutting = True
             computer.sign_in_to(cloud)
 
-            with pytest.raises(ListUnreadable, match="pCloud cannot be reached"):
+            with pytest.raises(ListUnreadable, match="could not be read whole"):
+                the_computers_terms()
+
+    def test_a_newer_list_pcloud_cannot_hand_over_whole_is_refused_rather_than_the_older_copy_read_in_its_place(
+            self, computer):
+        computer.name_its_library()
+        with _CutShort({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+            the_computers_terms()
+            cloud.put(computer.list_in_pcloud(), b"alpha\nbeta gamma\n")
+            cloud.cutting = True
+
+            with pytest.raises(ListUnreadable, match="could not be read whole"):
                 the_computers_terms()
 
     def test_a_pcloud_login_that_cannot_be_read_is_refused_rather_than_read_as_no_login(self, computer):
@@ -354,6 +367,23 @@ class TestTheListThroughPCloud:
 
         with pytest.raises(ListUnreadable, match="this computer's pCloud login cannot be read"):
             the_computers_terms()
+
+    def test_a_word_on_the_disks_list_that_pcloud_has_not_taken_in_yet_is_refused_all_the_same(self, computer):
+        computer.arm("alpha\nmade-up-new-word\n")
+        with FakePCloud({computer.list_in_pcloud(): b"alpha\n"}) as cloud:
+            computer.sign_in_to(cloud)
+
+            assert sorted(the_computers_terms()) == ["alpha", "made-up-new-word"]
+
+    def test_a_login_file_that_is_not_text_is_refused_without_any_of_the_login_in_what_is_said(self, computer):
+        computer.name_its_library()
+        (computer.home / ".haglio" / "pcloud_login.json").write_bytes(
+            b'{"api_host": "api.example.test", "auth": "made-up-secret-login"}\xff')
+
+        with pytest.raises(ListUnreadable) as refused:
+            the_computers_terms()
+
+        assert "made-up-secret-login" not in str(refused.value)
 
     @pytest.mark.parametrize("refusal", [
         PermissionError("another program holds the file open, as Windows refuses then"),
@@ -390,9 +420,11 @@ class _RefusesLinks(FakePCloud):
 
 
 class _CutShort(FakePCloud):
+    cutting = False
+
     def content_of(self, fileid: int) -> tuple[str, bytes]:
         path, content = super().content_of(fileid)
-        return path, content[:-len(b"gamma\n")]
+        return path, content[:-len(b"gamma\n")] if self.cutting else content
 
 
 class TestWhatTheHookSays:

@@ -11,6 +11,7 @@ _A_CALLS_PATIENCE_S = 60
 # number, which is what its sign-in steps answer to, as Warm Gun found.
 _A_LOGINS_LIFE_S = 63_072_000
 _DEVICE, _DEVICE_ID, _WEB_CLIENT = "Haglio", "haglio-pc", "4"
+_NO_SUCH_FOLDER = 2005
 
 
 @dataclass(frozen=True)
@@ -38,9 +39,6 @@ class PCloudRefused(Exception):
         # pCloud's 1000 (no login given) and 2000 (log in failed) both mean the login is no good.
         return self.code in (1000, 2000)
 
-    @property
-    def finds_no_such_folder(self) -> bool:
-        return self.code == 2005
 
 
 def _file_of(metadata: dict) -> CloudFile:
@@ -102,7 +100,12 @@ class PCloud:
         self._call("tfa_sendcodeviasms" if by_sms else "tfa_sendcodeviasysnotification", signed_in=False, token=token)
 
     def list_folder(self, path: str) -> dict[str, CloudFile]:
-        contents = self._call("listfolder", path=path)["metadata"]["contents"]
+        try:
+            contents = self._call("listfolder", path=path)["metadata"]["contents"]
+        except PCloudRefused as refused:
+            if refused.code != _NO_SUCH_FOLDER:
+                raise
+            return {}
         return {item["name"]: _file_of(item) for item in contents if not item["isfolder"]}
 
     def file_link(self, fileid: int) -> FileLink:
