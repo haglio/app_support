@@ -18,7 +18,7 @@ OUTSIDE, STARTING_FRAME, LEFT_OUT = "outside", "starting_frame", "left_out"
 NON_AI = "non_ai"
 MADE_ELSEWHERE = frozenset({OUTSIDE, STARTING_FRAME, LEFT_OUT, NON_AI})
 FAVORITE, FAVORITE_BEFORE_ITS_RENAME = "favorite", "starred"
-_ONE_COLUMN_UNDER_TWO_NAMES = ((FAVORITE, FAVORITE_BEFORE_ITS_RENAME), (FAVORITE_BEFORE_ITS_RENAME, FAVORITE))
+_TWIN_NAMES = {FAVORITE: FAVORITE_BEFORE_ITS_RENAME, FAVORITE_BEFORE_ITS_RENAME: FAVORITE}
 
 
 def source_of(row: dict) -> str:
@@ -49,11 +49,12 @@ def rows(columns: Iterable[str], *, db_path, optional: Iterable[str] = ()) -> li
 def columns_read(conn: sqlite3.Connection, columns: Iterable[str], *,
                  optional: Iterable[str] = ()) -> dict[str, str]:
     present = {column[1] for column in conn.execute("PRAGMA table_info(generations)")}
-    stored_as = {name: name for name in present} | {
-        asked: stored for asked, stored in _ONE_COLUMN_UNDER_TWO_NAMES
-        if asked not in present and stored in present}
-    return {**{name: stored_as.get(name, name) for name in columns},
-            **{name: stored_as[name] for name in optional if name in stored_as}}
+    favorite_stored_as = next((name for name in (FAVORITE, FAVORITE_BEFORE_ITS_RENAME) if name in present), None)
+    stored_as = {name: name for name in present} | (
+        dict.fromkeys(_TWIN_NAMES, favorite_stored_as) if favorite_stored_as else {})
+    asked = [*columns, *(name for name in optional if name in stored_as)]
+    twins = [_TWIN_NAMES[name] for name in asked if name in _TWIN_NAMES and name in stored_as]
+    return {name: stored_as.get(name, name) for name in [*asked, *twins]}
 
 
 def output_names(row: dict) -> list[str]:
