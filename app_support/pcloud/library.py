@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import os
 import threading
@@ -9,18 +8,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import haglio_settings
-from app_support.pcloud.api import PCloud, PCloudRefused
+from app_support.pcloud.api import PCloudRefused
 from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import CHUNK_BYTES, Entry, Fetcher, NotInPCloud
 from app_support.pcloud.places import CloudPlaces
 from app_support.pcloud.server import LoopbackServer
+from app_support.pcloud.sign_in import signed_in_pcloud
 from app_support.threading_utils import start_daemon_thread
 
 logger = logging.getLogger(__name__)
 
 WORKERS = 3
 PLAY_FROM_PCLOUD = "HAGLIO_PLAY_FROM_PCLOUD"
-LOGIN_FILE = Path.home() / ".haglio" / "pcloud_login.json"
 PCLOUD_DRIVE = "P:/"
 _GIGABYTE = 1024 ** 3
 
@@ -129,20 +128,19 @@ class PCloudLibrary:
 
 
 def from_settings(*, environ: Mapping[str, str] = os.environ, settings: dict | None = None,
-                  login_file: Path = LOGIN_FILE,
+                  login_file: Path | None = None,
                   when_not_signed_in: Callable[[], None] = lambda: None) -> PCloudLibrary | None:
     settings = haglio_settings.load() if settings is None else settings
     asked = settings.get("pcloud", {})
     if environ.get(PLAY_FROM_PCLOUD) != "1" and not asked.get("play_from_pcloud"):
         return None
-    try:
-        login = json.loads(login_file.read_text(encoding="utf-8"))
-    except FileNotFoundError:
+    pcloud = signed_in_pcloud(login_file)
+    if pcloud is None:
         logger.warning("Playing from pCloud was asked for, but this computer has not signed in to pCloud")
         when_not_signed_in()
         return None
     store = ChunkStore(Path(asked.get("cache_folder") or Path.home() / ".haglio" / "pcloud_cache"))
-    fetcher = Fetcher(PCloud(login["api_host"], auth=login["auth"]), store)
+    fetcher = Fetcher(pcloud, store)
     return PCloudLibrary(CloudPlaces(asked.get("folders") or _folders_kept_in_pcloud(settings)), fetcher, store,
                          cap_bytes=int(asked.get("cache_gigabytes", 20) * _GIGABYTE),
                          leave_free_bytes=int(asked.get("leave_free_gigabytes", 10) * _GIGABYTE))

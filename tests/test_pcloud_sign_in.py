@@ -14,8 +14,11 @@ from app_support.pcloud.sign_in import (
     save_login,
     sent_the_email_despite,
     sign_in,
+    signed_in_pcloud,
     stops_the_sign_in,
+    the_computers_login,
 )
+from app_support.pcloud.testing import FakePCloud
 
 
 def _refused(code: int, *, token: str | None = None, has_devices: bool | None = None) -> PCloudRefused:
@@ -141,6 +144,21 @@ def test_a_login_is_kept_where_every_app_on_the_computer_reads_it(tmp_path):
     save_login(login_file, api_host="api.example.test", auth="made-up-login")
 
     assert json.loads(login_file.read_text(encoding="utf-8")) == {"api_host": "api.example.test", "auth": "made-up-login"}
+
+
+def test_this_computers_login_is_kept_in_the_haglio_folder_of_whatever_home_it_has_when_asked(computer):
+    assert the_computers_login() == computer.home / ".haglio" / "pcloud_login.json"
+
+
+def test_a_computer_that_never_signed_in_has_no_pcloud_to_ask(computer):
+    assert signed_in_pcloud() is None
+
+
+def test_the_login_a_computer_kept_is_the_one_its_pcloud_is_asked_with(computer):
+    with FakePCloud({"/made up/list.txt": b"alpha\n"}) as cloud:
+        save_login(the_computers_login(), api_host=cloud.origin, auth=cloud.auth)
+
+        assert list(signed_in_pcloud().list_folder("/made up")) == ["list.txt"]
 
 
 def test_an_email_pcloud_will_not_send_says_pclouds_own_reason():
