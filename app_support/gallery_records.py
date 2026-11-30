@@ -9,6 +9,7 @@ from app_support.comfy_file_refs import frame_name
 from app_support.favorites import FAVORITE_KEY
 from app_support.gallery_rows import (
     FAVORITE,
+    FAVORITE_BEFORE_ITS_RENAME,
     OUTSIDE,
     VideoRows,
     file_entries,
@@ -22,7 +23,7 @@ from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, wei
 RECORD_COLUMNS = (
     "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
     "positive_prompt", "negative_prompt", "seed",
-    "recipe_category", "combined_labels", FAVORITE,
+    "recipe_category", "combined_labels", FAVORITE, FAVORITE_BEFORE_ITS_RENAME,
     "watch_completions", "watch_skips", "watch_locks",
     "shape", "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
 )
