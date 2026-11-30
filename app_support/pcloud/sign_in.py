@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from app_support.pcloud.api import PCloudRefused
+from app_support.pcloud.api import PCloud, PCloudRefused
 
 SHORTEST_RECOVERY_CODE = 16
 # pCloud's answers, as Warm Gun's sign-in learned them: 1022 wants an emailed code, 2012, 2074 and
@@ -116,6 +116,18 @@ def _emailed_a_code(pcloud, email: str) -> Say:
     except PCloudRefused as answer:
         return emailed if sent_the_email_despite(answer) else Say(str(answer))
     return emailed
+
+
+def the_computers_login() -> Path:
+    return Path.home() / ".haglio" / "pcloud_login.json"
+
+
+def signed_in_pcloud(login_file: Path | None = None) -> PCloud | None:
+    try:
+        login = json.loads((login_file or the_computers_login()).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    return PCloud(login["api_host"], auth=login["auth"])
 
 
 def save_login(login_file: Path, *, api_host: str, auth: str) -> None:
