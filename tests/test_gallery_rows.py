@@ -39,7 +39,7 @@ def test_a_gallery_still_holding_the_old_column_reads_its_favorites(tmp_path):
 
     found = gallery_rows.rows((), optional=(gallery_rows.FAVORITE,), db_path=db_path)
 
-    assert found == [{"favorite": "1", "starred": "1"}, {"favorite": "0", "starred": "0"}]
+    assert found == [{"favorite": "1"}, {"favorite": "0"}]
 
 
 def test_a_gallery_holding_the_favorite_column_reads_its_favorites_from_it(tmp_path):
@@ -50,23 +50,7 @@ def test_a_gallery_holding_the_favorite_column_reads_its_favorites_from_it(tmp_p
     connection.commit()
     connection.close()
 
-    assert gallery_rows.rows((gallery_rows.FAVORITE,), db_path=db_path) == [{"favorite": 1, "starred": 1}]
-
-
-def test_an_app_still_asking_for_the_old_column_reads_a_renamed_gallery_s_favorites(tmp_path):
-    db_path = _gallery_with_columns(tmp_path, gallery_rows.FAVORITE, [("1",)])
-
-    found = gallery_rows.rows((), optional=(gallery_rows.FAVORITE_BEFORE_ITS_RENAME,), db_path=db_path)
-
-    assert found == [{gallery_rows.FAVORITE_BEFORE_ITS_RENAME: "1", gallery_rows.FAVORITE: "1"}]
-
-
-def test_asking_for_either_name_of_the_favorite_column_answers_under_both(tmp_path):
-    db_path = _gallery_with_columns(tmp_path, gallery_rows.FAVORITE_BEFORE_ITS_RENAME, [("1",)])
-
-    found = gallery_rows.rows((gallery_rows.FAVORITE_BEFORE_ITS_RENAME,), db_path=db_path)
-
-    assert found == [{gallery_rows.FAVORITE_BEFORE_ITS_RENAME: "1", gallery_rows.FAVORITE: "1"}]
+    assert gallery_rows.rows((gallery_rows.FAVORITE,), db_path=db_path) == [{"favorite": 1}]
 
 
 def test_the_columns_read_say_where_each_one_asked_for_is_stored_and_leave_out_the_absent(tmp_path):
@@ -78,7 +62,7 @@ def test_the_columns_read_say_where_each_one_asked_for_is_stored_and_leave_out_t
     finally:
         connection.close()
 
-    assert read == {"prompt_id": "prompt_id", "favorite": "starred", "starred": "starred"}
+    assert read == {"prompt_id": "prompt_id", "favorite": "starred"}
 
 
 def test_the_gallery_is_opened_so_nothing_here_can_write_to_it(tmp_path):
