@@ -10,7 +10,7 @@
       "status": "ruled",
       "ruled": "2026-11-30, his words",
       "retired": ["starred", "unstarred", "unstar"],
-      "keep": ["\"starred\"", "ast.Starred"]
+      "keep": ["ast.Starred"]
     }
   ]
 }
