@@ -7,12 +7,18 @@ import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from app_support.work_on_this import WorkOnThis
+
 TITLE, MESSAGE = "HAGLIO_ALERT_TITLE", "HAGLIO_ALERT_MESSAGE"
 APP_ICON, APP_ID = "HAGLIO_ALERT_APP_ICON", "HAGLIO_ALERT_APP_ID"
+WORK_ON_THIS_LINK, WORK_ON_THIS_FOLDER = "HAGLIO_ALERT_WORK_ON_THIS", "HAGLIO_ALERT_WORK_ON_THIS_FOLDER"
+TITLE_MARK, MESSAGE_MARK, FOLDER_MARK = "HAGLIO-ALERT-TITLE", "HAGLIO-ALERT-MESSAGE", "HAGLIO-ALERT-FOLDER"
 COPY = "Copy error message"
 COPIED = "Copied"
 COPY_TIP = "Copies this window's title and message, ready to paste"
 COPIED_SHOWN_MS = 2000
+WORK_ON_THIS = "Work on this"
+WORK_ON_THIS_TIP = "Opens a new session in Claude Desktop with what to look into typed in, ready to send"
 
 
 def said(title: str, message: str) -> str:
@@ -36,6 +42,12 @@ if ($wearsTheAppsIcon) {{
 }}
 $title = $env:{TITLE}
 $message = $env:{MESSAGE}
+$workOnThis = $env:{WORK_ON_THIS_LINK}
+if ($workOnThis) {{
+  $workOnThis = $workOnThis.Replace('{TITLE_MARK}', [uri]::EscapeDataString($title)).Replace(
+    '{MESSAGE_MARK}', [uri]::EscapeDataString($message)).Replace(
+    '{FOLDER_MARK}', [uri]::EscapeDataString("$env:{WORK_ON_THIS_FOLDER}"))
+}}
 $icon = [System.Drawing.SystemIcons]::Error
 $form = New-Object System.Windows.Forms.Form
 $form.Text = $title
@@ -87,6 +99,17 @@ $copy.Add_Click({{
   $back.Start()
 }})
 $buttons.Controls.Add($ok)
+if ($workOnThis) {{
+  $work = New-Object System.Windows.Forms.Button
+  $work.AutoSize = $true
+  $work.Text = '{WORK_ON_THIS}'
+  (New-Object System.Windows.Forms.ToolTip).SetToolTip($work, "{WORK_ON_THIS_TIP}")
+  $work.Add_Click({{
+    Start-Process $workOnThis
+    $form.Close()
+  }})
+  $buttons.Controls.Add($work)
+}}
 $buttons.Controls.Add($copy)
 $rows.Controls.Add($picture, 0, 0)
 $rows.Controls.Add($said, 1, 0)
@@ -107,18 +130,24 @@ COMMAND = ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy"
            "-EncodedCommand", ENCODED)
 
 
-def environment(title: str, message: str, *, app_icon: Path | None = None,
+def link_filled_in_by_the_window(app: str) -> str:
+    return WorkOnThis(app, Path(FOLDER_MARK)).link(TITLE_MARK, MESSAGE_MARK)
+
+
+def environment(title: str, message: str, *, app_icon: Path | None = None, work_on_this: WorkOnThis | None = None,
                 inherited: Mapping[str, str] = os.environ) -> dict[str, str]:
     told = {**inherited, TITLE: title, MESSAGE: message}
+    if work_on_this is not None:
+        told[WORK_ON_THIS_LINK] = work_on_this.link(title, message)
     if app_icon is not None:
         told |= {APP_ICON: str(app_icon), APP_ID: taskbar_identity(str(app_icon))}
     return told
 
 
-def show(title: str, message: str, *, app_icon: Path | None = None,
+def show(title: str, message: str, *, app_icon: Path | None = None, work_on_this: WorkOnThis | None = None,
          run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
     try:
-        shown = run(COMMAND, env=environment(title, message, app_icon=app_icon),
+        shown = run(COMMAND, env=environment(title, message, app_icon=app_icon, work_on_this=work_on_this),
                     creationflags=subprocess.CREATE_NO_WINDOW, check=False)
     except OSError:
         return False

@@ -980,6 +980,16 @@ class TestTheErrorWindowsIcon:
 
 
 @windows_only
+def test_a_launchers_error_window_offers_work_on_this_in_its_checkout(tmp_path: Path):
+    checkout = _checkout(tmp_path, MINIMAL)
+
+    told = _told_to_its_error_window(_rendered(checkout))
+
+    assert told[copyable_alert.WORK_ON_THIS_LINK] == copyable_alert.link_filled_in_by_the_window("Example")
+    assert told[copyable_alert.WORK_ON_THIS_FOLDER] == str(checkout)
+
+
+@windows_only
 class TestTheChecksBite:
     def test_a_misspelled_variable_in_the_launch_does_not_rehearse_cleanly(self, tmp_path: Path):
         checkout = _checkout(tmp_path, LOGGED)

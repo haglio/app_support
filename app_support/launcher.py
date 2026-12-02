@@ -753,6 +753,8 @@ Function ShownWithCopy(message)
   Set told = shell.Environment("Process")
   told("{copyable_alert.TITLE}") = app
   told("{copyable_alert.MESSAGE}") = message
+  told("{copyable_alert.WORK_ON_THIS_LINK}") = {_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}
+  told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root
 {_the_apps_icon(launcher)}  On Error Resume Next
   ShownWithCopy = shell.Run({_text(subprocess.list2cmdline(copyable_alert.COMMAND))}, 0, True) = 0
   If Err.Number <> 0 Then ShownWithCopy = False

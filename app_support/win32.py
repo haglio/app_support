@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import copyable_alert
+from app_support.work_on_this import WorkOnThis
 
 if os.name == "nt":
     import winreg
@@ -737,10 +738,11 @@ _MB_SETFOREGROUND = 0x00010000
 _MB_TOPMOST = 0x00040000
 
 
-def show_error_popup(title: str, message: str, *, app_icon: Path | None = None, user32=_user32,
+def show_error_popup(title: str, message: str, *, app_icon: Path | None = None,
+                     work_on_this: WorkOnThis | None = None, user32=_user32,
                      copyable: Callable[..., bool] = copyable_alert.show) -> None:  # the one name a suite patches: ctypes.windll exists only on Windows
     """Put *message* on the screen under *title*, in front of everything. A hidden Windows process has no claim on the foreground, so a plain message dialog opens underneath; ``MB_SETFOREGROUND`` and ``MB_TOPMOST`` prevent that. Raises nothing, being the last thing a dying process does."""
-    if copyable(title, message, app_icon=app_icon):
+    if copyable(title, message, app_icon=app_icon, work_on_this=work_on_this):
         return
     show = _declare(user32(), "MessageBoxW", ctypes.c_int,
                     wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
