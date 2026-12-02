@@ -95,13 +95,6 @@ def test_a_file_outside_the_trees_or_short_of_a_leaf_folder_is_filed_nowhere():
         [None, None]
 
 
-def test_an_items_record_sits_at_the_items_own_place_in_the_metadata_tree():
-    video = LIBRARY / "items/enhanced/videos/2D/landscape/non_AI/clips/other/video one.mp4"
-
-    assert library_layout.record_of(video, LIBRARY) == \
-        LIBRARY / "metadata/enhanced/videos/2D/landscape/non_AI/clips/other/video one.json"
-
-
 def test_a_video_and_its_enhanced_version_share_one_funscript_kept_out_of_the_stages():
     folder = "videos/2D/landscape/AI/external_site/a_site"
     script = LIBRARY / "funscripts/non_trash" / folder / "video one.funscript"

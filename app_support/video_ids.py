@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 
-from app_support import haglio_settings, mirrored_tree
+from app_support import haglio_settings, library_layout, mirrored_tree
 from app_support.json_store import locked_update, read_json_or_empty
 
 ID_KEY = "id"
@@ -15,7 +15,8 @@ VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v")
 
 
 def _library_records() -> Path:
-    return Path(haglio_settings.value("library_root")) / "videos" / "metadata"
+    return library_layout.records_folder(Path(haglio_settings.value("library_root")),
+                                         reorganized=haglio_settings.library_is_reorganized())
 
 
 def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:

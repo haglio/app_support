@@ -93,6 +93,10 @@ def value(*keys: str) -> Any:
     return _looked_up(_as_read(settings_file()), keys, settings_file())
 
 
+def library_is_reorganized() -> bool:
+    return bool(_as_read(settings_file()).get("library_reorganized"))
+
+
 def the_computers_library() -> Path | None:
     own = the_computers_own_file()
     settings = _read_if_there(own)

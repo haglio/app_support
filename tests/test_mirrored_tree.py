@@ -84,10 +84,11 @@ def test_the_suffix_is_the_callers_since_not_every_mirrored_tree_holds_records(
     ) == tmp_path / "videos" / "scripts" / "clip.funscript"
 
 
-def test_a_caller_given_only_the_mirror_root_gets_the_pair_it_sits_beside(tmp_path: Path):
+def test_a_caller_given_only_the_mirror_root_gets_the_trees_it_sits_beside_narrowest_first(tmp_path: Path):
     records = tmp_path / "videos" / "metadata"
 
     assert library_roots_beside(records) == (
+        tmp_path / "videos" / "items",
         tmp_path / "videos" / "videos",
         tmp_path / "videos",
     )
@@ -125,6 +126,13 @@ def test_a_videos_record_is_found_from_the_library_beside_the_records(tmp_path: 
     assert record_path(tmp_path / "videos" / "videos" / "portrait" / "scene one.mp4",
                        records) == records / "portrait" / "scene one.json"
     assert record_path(tmp_path / "elsewhere" / "scene one.mp4", records) is None
+
+
+def test_an_items_record_is_found_from_the_items_beside_the_records_in_the_reorganized_library(tmp_path: Path):
+    records = tmp_path / "metadata"
+    filed = Path("originals/videos/2D/portrait/non_AI/full/other")
+
+    assert record_path(tmp_path / "items" / filed / "scene one.mp4", records) ==         records / filed / "scene one.json"
 
 
 def test_a_video_kept_in_a_library_elsewhere_has_its_record_measured_from_that_library(
