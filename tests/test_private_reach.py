@@ -74,7 +74,7 @@ class TestAClassesOwnPrivates:
         "class View:\n    def f(self):\n        return lambda self: self._rows\n",
     ], ids=["a free function's self", "a static method's self", "rebound to another", "self rebound",
             "unpacked", "a closure's own self", "a constructor's parameter", "annotated as another class",
-            "starred", "looped over", "with", "a lambda's own self"])
+            "unpacked by a star", "looped over", "with", "a lambda's own self"])
     def test_a_name_that_only_looks_like_self_is_a_reach(self, source: str):
         assert len(_reaches(source)) == 1, source
 

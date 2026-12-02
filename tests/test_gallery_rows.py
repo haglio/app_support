@@ -34,35 +34,16 @@ def test_a_column_an_older_gallery_lacks_is_missing_from_every_row(tmp_path):
     assert found == [{"output_files": '[{"filename": "a.mp4"}]'}]
 
 
-def test_a_gallery_still_holding_the_old_column_reads_its_favorites(tmp_path):
-    db_path = _gallery_with_columns(tmp_path, "starred", [("1",), ("0",)])
-
-    found = gallery_rows.rows((), optional=(gallery_rows.FAVORITE,), db_path=db_path)
-
-    assert found == [{"favorite": "1"}, {"favorite": "0"}]
-
-
-def test_a_gallery_holding_the_favorite_column_reads_its_favorites_from_it(tmp_path):
-    db_path = tmp_path / "gallery.db"
-    connection = sqlite3.connect(db_path)
-    connection.execute("CREATE TABLE generations (favorite INTEGER, starred INTEGER)")
-    connection.execute("INSERT INTO generations VALUES (1, 0)")
-    connection.commit()
-    connection.close()
-
-    assert gallery_rows.rows((gallery_rows.FAVORITE,), db_path=db_path) == [{"favorite": 1}]
-
-
-def test_the_columns_read_say_where_each_one_asked_for_is_stored_and_leave_out_the_absent(tmp_path):
+def test_the_columns_read_leave_out_an_optional_one_the_gallery_does_not_have(tmp_path):
     connection = gallery_rows.connect_read_only(
-        _gallery_with_columns(tmp_path, "starred", [("1",)]))
+        _gallery_with_columns(tmp_path, "favorite", [("1",)]))
     try:
         read = gallery_rows.columns_read(connection, ("prompt_id",),
                                          optional=(gallery_rows.FAVORITE, "remade_at"))
     finally:
         connection.close()
 
-    assert read == {"prompt_id": "prompt_id", "favorite": "starred"}
+    assert read == {"prompt_id": "prompt_id", "favorite": "favorite"}
 
 
 def test_the_gallery_is_opened_so_nothing_here_can_write_to_it(tmp_path):
