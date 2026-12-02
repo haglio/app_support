@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from app_support import win32
+from app_support.computer_load import memory_status, read_computer_seconds
 
 TESTS_DEALT_AT_A_TIME_WHEN_STOPPING_AT_A_FAILURE = 2
 BLAS_THREADS_A_WORKER_RUNS = "1"
@@ -27,18 +28,11 @@ def _give_way_to_what_he_is_using() -> None:
 
 class _IdleShare:
     def __init__(self) -> None:
-        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        self._last = self._times()
-
-    def _times(self) -> tuple[int, int]:
-        idle, kernel, user = (wintypes.FILETIME() for _ in range(3))
-        self._kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
-        ticks = [(spent.dwHighDateTime << 32) | spent.dwLowDateTime for spent in (idle, kernel, user)]
-        return ticks[0], ticks[1] + ticks[2]
+        self._last = read_computer_seconds()
 
     def __call__(self) -> float:
-        then, self._last = self._last, self._times()
-        return (self._last[0] - then[0]) / max(self._last[1] - then[1], 1)
+        then, self._last = self._last, read_computer_seconds()
+        return 1.0 - self._last.busy_share_since(then)
 
 
 class StarvedClock(threading.Thread):
@@ -110,13 +104,6 @@ _ENDINGS = {
 }
 
 
-class _MemoryStatus(ctypes.Structure):
-    _fields_ = [("length", wintypes.DWORD), ("load", wintypes.DWORD),
-                *((name, ctypes.c_ulonglong) for name in (
-                    "physical", "physical_free", "commit_limit", "commit_free",
-                    "virtual", "virtual_free", "extended_free"))]
-
-
 class _MemoryCounters(ctypes.Structure):
     _fields_ = [("size", wintypes.DWORD), ("page_faults", wintypes.DWORD),
                 *((name, ctypes.c_size_t) for name in (
@@ -125,8 +112,7 @@ class _MemoryCounters(ctypes.Structure):
 
 
 def commit_free_and_limit() -> tuple[int, int]:
-    status = _MemoryStatus(length=ctypes.sizeof(_MemoryStatus))
-    ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status))
+    status = memory_status()
     return status.commit_free, status.commit_limit
 
 
