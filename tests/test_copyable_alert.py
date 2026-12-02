@@ -3,10 +3,13 @@ from __future__ import annotations
 import struct
 import subprocess
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
 from app_support import copyable_alert
+from app_support.threading_utils import wait_until
+from app_support.work_on_this import WorkOnThis
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -34,6 +37,77 @@ def _an_icon(tmp_path: Path) -> Path:
     path.write_bytes(struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHLL", side, side, 0, 0, 1, 32, len(image), 22)
                      + image)
     return path
+
+
+def test_the_window_told_how_to_work_on_it_offers_work_on_this_which_opens_the_link_and_closes(
+        desktop_of_its_own, tmp_path):
+    opened = tmp_path / "opened.txt"
+    opener = tmp_path / "open.cmd"
+    opener.write_text(f'@echo opened> "{opened}"\r\n', encoding="ascii")
+    desktop = desktop_of_its_own
+    told = copyable_alert.environment("Example App", "The scene file could not be read.")
+    pid = desktop.start(copyable_alert.COMMAND, hidden=True, environment={
+        **told, copyable_alert.WORK_ON_THIS_LINK: str(opener)})
+
+    shown = desktop.window_titled("Example App")
+    desktop.press("Example App", copyable_alert.WORK_ON_THIS)
+
+    assert {"OK", copyable_alert.COPY, copyable_alert.WORK_ON_THIS} <= set(shown)
+    assert desktop.ended_within(pid, 30)
+    wait_until(opened.exists)
+
+
+def test_the_window_fills_in_the_title_it_was_told_where_its_link_leaves_it_to(desktop_of_its_own, tmp_path):
+    opened = tmp_path / "opened.txt"
+    (tmp_path / "opener.cmd").write_text(f'@echo opened> "{opened}"\r\n', encoding="ascii")
+    desktop = desktop_of_its_own
+    told = copyable_alert.environment("opener", "The scene file could not be read.")
+    desktop.start(copyable_alert.COMMAND, hidden=True, environment={
+        **told, copyable_alert.WORK_ON_THIS_LINK: str(tmp_path / f"{copyable_alert.TITLE_MARK}.cmd")})
+
+    desktop.window_titled("opener")
+    desktop.press("opener", copyable_alert.WORK_ON_THIS)
+
+    wait_until(opened.exists)
+
+
+def test_a_link_the_window_fills_in_is_the_one_work_on_this_gives_once_filled_in():
+    template = copyable_alert.link_filled_in_by_the_window("Example App")
+
+    filled = (template.replace(copyable_alert.TITLE_MARK, "Title").replace(copyable_alert.MESSAGE_MARK, "Body")
+              .replace(copyable_alert.FOLDER_MARK, quote(str(Path("C:/example")), safe="")))
+
+    assert filled == WorkOnThis("Example App", Path("C:/example")).link("Title", "Body")
+
+
+def test_the_window_not_told_how_to_work_on_it_offers_no_work_on_this(desktop_of_its_own):
+    desktop = desktop_of_its_own
+    pid = desktop.start(copyable_alert.COMMAND, hidden=True, environment=copyable_alert.environment(
+        "Example App", "The scene file could not be read."))
+
+    shown = desktop.window_titled("Example App")
+    desktop.press("Example App", "OK")
+
+    assert copyable_alert.WORK_ON_THIS not in shown
+    assert desktop.ended_within(pid, 30)
+
+
+def test_the_window_is_told_the_link_that_works_on_what_it_says():
+    work_on_this = WorkOnThis("Example App", Path("C:/made up/example"))
+
+    told = copyable_alert.environment("Example App", "Nothing to do.", work_on_this=work_on_this, inherited={})
+
+    assert told[copyable_alert.WORK_ON_THIS_LINK] == work_on_this.link("Example App", "Nothing to do.")
+
+
+def test_showing_tells_the_window_how_to_work_on_it():
+    work_on_this = WorkOnThis("Example App", Path("C:/made up/example"))
+    told = []
+
+    copyable_alert.show("Example App", "Nothing to do.", work_on_this=work_on_this,
+                        run=lambda command, env, **_how: told.append(env) or subprocess.CompletedProcess(command, 0))
+
+    assert told[0][copyable_alert.WORK_ON_THIS_LINK] == work_on_this.link("Example App", "Nothing to do.")
 
 
 def test_the_window_given_its_apps_icon_comes_up_wearing_it(desktop_of_its_own, tmp_path):

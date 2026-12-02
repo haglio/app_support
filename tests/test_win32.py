@@ -52,6 +52,7 @@ from app_support.win32 import (
     window_exists,
     write_shortcut,
 )
+from app_support.work_on_this import WorkOnThis
 
 # One real failure code, as Windows hands it over: a signed 32-bit value whose
 # documentation is filed under the unsigned spelling of the same bits.
@@ -1143,7 +1144,7 @@ class TestAJobObjectOnWindows:
             assert job.busy_seconds() >= 0.25
 
 
-def _did_not_come_up(_title: str, _message: str, *, app_icon=None) -> bool:
+def _did_not_come_up(_title: str, _message: str, **_how) -> bool:
     return False
 
 
@@ -1153,7 +1154,7 @@ class TestShowErrorPopup:
         shown = []
 
         show_error_popup("Example App", "The scene file could not be read.", user32=lambda: user32,
-                         copyable=lambda title, message, app_icon: shown.append((title, message)) or True)
+                         copyable=lambda title, message, **_how: shown.append((title, message)) or True)
 
         assert shown == [("Example App", "The scene file could not be read.")]
         assert user32.MessageBoxW.calls == []
@@ -1163,9 +1164,20 @@ class TestShowErrorPopup:
         worn = []
 
         show_error_popup("Example App", "The scene file could not be read.", app_icon=pathlib.Path("C:/example/app.ico"),
-                         user32=lambda: user32, copyable=lambda _title, _message, app_icon: worn.append(app_icon) or True)
+                         user32=lambda: user32, copyable=lambda _title, _message, app_icon, **_how: worn.append(app_icon) or True)
 
         assert worn == [pathlib.Path("C:/example/app.ico")]
+
+    def test_the_window_with_a_copy_button_offers_work_on_this_when_told_how(self):
+        user32 = _FakeDll(MessageBoxW=_FakeFunction(1))
+        work_on_this = WorkOnThis("Example App", pathlib.Path("C:/made up/example"))
+        told = []
+
+        show_error_popup("Example App", "The scene file could not be read.", work_on_this=work_on_this,
+                         user32=lambda: user32,
+                         copyable=lambda _title, _message, work_on_this, **_how: told.append(work_on_this) or True)
+
+        assert told == [work_on_this]
 
     def test_the_dialog_comes_up_in_front_of_whatever_is_there(self):
         user32 = _FakeDll(MessageBoxW=_FakeFunction(1))
