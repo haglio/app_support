@@ -59,9 +59,8 @@ def place_of(file: Path, library: Path) -> Place | None:
     return Place(*layers) if tree in _STAGES and len(layers) == len(fields(Place)) else None
 
 
-def record_of(item: Path, library: Path) -> Path:
-    filed = Path(item).relative_to(Path(library) / ITEMS)
-    return (Path(library) / METADATA / filed).with_suffix(".json")
+def records_folder(library: Path, *, reorganized: bool) -> Path:
+    return Path(library) / METADATA if reorganized else Path(library) / "videos" / METADATA
 
 
 def funscript_of(video: Path, library: Path) -> Path:

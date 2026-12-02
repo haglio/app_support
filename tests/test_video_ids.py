@@ -170,3 +170,15 @@ def test_the_whole_map_lists_each_video_folder_once_rather_than_asking_after_eac
 
     assert len(found) == 5
     assert asked == []
+
+
+def test_once_the_settings_say_the_library_is_reorganized_a_videos_record_is_looked_up_in_its_metadata_tree(
+    tmp_path, monkeypatch,
+):
+    library = tmp_path / "library"
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"library_root": str(library), "library_reorganized": True}), encoding="utf-8")
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+    filed = Path("originals/videos/2D/portrait/non_AI/full/other")
+
+    assert record_of(library / "items" / filed / "scene one.mp4") ==         library / "metadata" / filed / "scene one.json"
