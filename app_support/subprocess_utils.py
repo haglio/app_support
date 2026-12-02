@@ -11,6 +11,8 @@ from app_support import win32
 
 logger = logging.getLogger(__name__)
 
+A_CHILD_NO_KILL_ENDS_IS_LEFT_AFTER_S = 5
+
 
 def hidden_subprocess_kwargs(*, creationflags: int = 0) -> dict[str, Any]:
     """Not for a child that opens windows of its own: Windows shows such a child's first window as STARTUPINFO says, which is hidden."""
@@ -32,7 +34,8 @@ def run_process_tree(arguments: Sequence[str], *, timeout: float | None,
             stdout, stderr = child.communicate(timeout=timeout)
         except BaseException:
             end_all()
-            child.wait()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                child.wait(timeout=A_CHILD_NO_KILL_ENDS_IS_LEFT_AFTER_S)
             raise
     return subprocess.CompletedProcess(arguments, child.returncode, stdout, stderr)
 
