@@ -463,14 +463,16 @@ class TestTheHooksMakeGitRefuseTheCommit:
     def _commit(self, repo: Path, message: str = "seed", *, guard_on_path: Path | None = None):
         return subprocess.run(
             ["git", "-C", str(repo), "commit", "-m", message],
-            capture_output=True, text=True, env=self._the_guard_for_a_repo_with_no_venv(guard_on_path),
+            capture_output=True, text=True,
+            env=self._the_guard_for_a_repo_with_no_venv(repo.parent.parent, guard_on_path),
             check=False,
         )
 
     @staticmethod
-    def _the_guard_for_a_repo_with_no_venv(guard_on_path: Path | None) -> dict[str, str]:
+    def _the_guard_for_a_repo_with_no_venv(beside: Path, guard_on_path: Path | None) -> dict[str, str]:
         here = Path(__file__).resolve().parents[1]
-        return {**os.environ, "PYTHONPATH": str(guard_on_path or here)}
+        return {**os.environ, "PYTHONPATH": str(guard_on_path or here),
+                "PATH": os.pathsep.join((str(_python3_running_this_suite(beside)), os.environ["PATH"]))}
 
     def test_the_hook_refuses_a_banned_term_while_still_staged_before_the_suite_could_meet_it_as_a_commit(
             self, tmp_path: Path):
@@ -619,3 +621,12 @@ class TestTheFlagsTheHookPasses:
     def test_main_refuses_the_malformed_call_before_it_looks_for_a_blocklist(self):
         with pytest.raises(SystemExit):
             main(["--message"])
+
+
+def _python3_running_this_suite(beside: Path) -> Path:
+    shims = beside / "python3-shim"
+    shims.mkdir(exist_ok=True)
+    (shims / "python3").write_text(f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n',
+                                   encoding="utf-8", newline="\n")
+    (shims / "python3").chmod(0o755)
+    return shims
