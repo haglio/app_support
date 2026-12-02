@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support.subprocess_utils import hidden_subprocess_kwargs
+from app_support.work_on_this import (
+    new_session_link,  # noqa: F401  (evolver and line import it from here until they move)
+)
 
 _BACKGROUNDED = re.compile(r"backgrounded\W+([0-9a-f]{8})\b")
 
