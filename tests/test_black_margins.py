@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app_support import black_margins
+from app_support import black_margins, video_probe
 from app_support.black_margins import (
     PICTURE_AT_LEAST,
     Picture,
@@ -93,66 +93,82 @@ class TestPictureInside:
 
 
 class _Ran:
-    def __init__(self, answers: dict[str, bytes]) -> None:
-        self.answers = answers
+    def __init__(self, *, geometry: str = "64,36", seconds: str = "100.0", frames: bytes = b"") -> None:
+        self.answers = {"stream=width,height:stream_tags=rotate": geometry, "format=duration": seconds}
+        self.frames = frames
         self.commands: list[list[str]] = []
         self.kwargs: list[dict] = []
 
     def __call__(self, command, *, timeout, **kwargs):
-        assert timeout == black_margins.A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S
+        assert timeout == video_probe.A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S
         self.commands.append(command)
         self.kwargs.append(kwargs)
-        return subprocess.CompletedProcess(command, 0, self.answers[command[0]], b"")
+        if command[0] == "ffprobe":
+            said = (self.answers[command[command.index("-show_entries") + 1]] + "\n").encode()
+        else:
+            said = self.frames
+        return subprocess.CompletedProcess(command, 0, said, b"")
+
+    @property
+    def measured(self) -> list[list[str]]:
+        return [command for command in self.commands if command[0] == "ffmpeg"]
 
 
-def _probed(width: int = 64, height: int = 36, seconds: float = 100.0) -> bytes:
-    return f"{width},{height}\n{seconds}\n".encode()
+@pytest.fixture
+def running(monkeypatch):
+    def install(ran: _Ran) -> _Ran:
+        monkeypatch.setattr(video_probe, "run_process_tree", ran)
+        return ran
+    return install
 
 
 class TestPictureOf:
-    def test_a_pillarboxed_video_is_measured_at_every_probe_point(self, monkeypatch):
-        ran = _Ran({"ffprobe": _probed(), "ffmpeg": _pillarboxed() * 8})
-        monkeypatch.setattr(black_margins, "run_process_tree", ran)
+    def test_a_pillarboxed_video_is_measured_at_every_probe_point(self, running):
+        ran = running(_Ran(frames=_pillarboxed() * 8))
 
         assert picture_of(Path("scene.mp4")) == Picture(48, 36, 8, 0)
-        starts = [command[command.index("-ss") + 1] for command in ran.commands[1:]]
+        starts = [command[command.index("-ss") + 1] for command in ran.measured]
         assert starts == ["20.000", "50.000", "80.000"]
 
-    def test_ffmpeg_hands_back_one_line_of_rows_and_columns_a_frame(self, monkeypatch):
-        ran = _Ran({"ffprobe": _probed(), "ffmpeg": b""})
-        monkeypatch.setattr(black_margins, "run_process_tree", ran)
+    def test_ffmpeg_hands_back_one_line_of_rows_and_columns_a_frame(self, running):
+        ran = running(_Ran())
 
         picture_of(Path("scene.mp4"))
 
-        command = ran.commands[1]
+        command = ran.measured[0]
         assert command[command.index("-t") + 1] == str(black_margins.PROBE_SECONDS)
         assert "scale=1:36:flags=area" in command[command.index("-filter_complex") + 1]
         assert "scale=64:1:flags=area" in command[command.index("-filter_complex") + 1]
 
-    def test_every_child_runs_below_normal_priority(self, monkeypatch):
-        ran = _Ran({"ffprobe": _probed(), "ffmpeg": b""})
-        monkeypatch.setattr(black_margins, "run_process_tree", ran)
+    def test_every_child_runs_below_normal_priority(self, running):
+        ran = running(_Ran())
 
         picture_of(Path("scene.mp4"))
 
         assert all(kwargs["creationflags"] & subprocess.BELOW_NORMAL_PRIORITY_CLASS for kwargs in ran.kwargs), (
             "whatever he is doing comes first")
 
-    def test_a_video_ffprobe_cannot_read_has_no_margins(self, monkeypatch):
-        monkeypatch.setattr(black_margins, "run_process_tree", _Ran({"ffprobe": b"N/A\n"}))
+    def test_a_video_ffprobe_cannot_read_has_no_margins(self, running):
+        running(_Ran(geometry="N/A"))
 
         assert picture_of(Path("gone.mp4")) is None
 
-    def test_a_video_with_no_length_has_no_margins(self, monkeypatch):
-        monkeypatch.setattr(black_margins, "run_process_tree", _Ran({"ffprobe": b"64,36\nN/A\n"}))
+    def test_a_video_with_no_length_has_no_margins(self, running):
+        running(_Ran(seconds="N/A"))
 
         assert picture_of(Path("still.png")) is None
+
+    def test_a_rotated_video_is_left_alone(self, running):
+        ran = running(_Ran(geometry="64,36,90", frames=_pillarboxed() * 8))
+
+        assert picture_of(Path("phone.mp4")) is None, "its margins would be measured on the frame as stored, not as shown"
+        assert ran.measured == []
 
     @pytest.mark.parametrize("error", [OSError("no ffmpeg"), subprocess.TimeoutExpired("ffprobe", 1)])
     def test_a_child_that_cannot_run_or_never_answers_measures_nothing(self, monkeypatch, error):
         def refuse(*_args, **_kwargs):
             raise error
 
-        monkeypatch.setattr(black_margins, "run_process_tree", refuse)
+        monkeypatch.setattr(video_probe, "run_process_tree", refuse)
 
         assert picture_of(Path("scene.mp4")) is None
