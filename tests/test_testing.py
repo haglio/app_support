@@ -15,6 +15,7 @@ from app_support import (
     processes,
     production_update,
     testing,
+    video_probe,
     win32,
 )
 
@@ -141,3 +142,15 @@ def test_starting_again_starts_nothing():
 def test_each_process_stand_in_answers_for_the_call_it_names(stand_in, name):
     with stand_in(return_value="as the test said"):
         assert getattr(processes, name)() == "as the test said"
+
+
+def test_ffprobe_answers_each_entry_as_the_test_names_it():
+    with testing.ffprobe_answering({"format=duration": "12.5"}) as ffprobe:
+        assert video_probe.duration_seconds(Path("example.mp4")) == 12.5
+        assert video_probe.format_entries(Path("example.mp4"), "format_tags=videoai") == ""
+    assert ffprobe.call_args.args[0][0] == "ffprobe"
+
+
+def test_a_missing_ffprobe_answers_nothing():
+    with testing.ffprobe_missing():
+        assert video_probe.geometry(Path("example.mp4")) is None
