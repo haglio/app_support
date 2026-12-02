@@ -125,9 +125,24 @@ $form.Opacity = 1
 [void]$form.ShowDialog()
 """
 
-ENCODED = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
-COMMAND = ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-           "-EncodedCommand", ENCODED)
+
+
+def _without(script: str, starting: str, up_to: str) -> str:
+    start = script.index(starting)
+    return script[:start] + script[script.index(up_to, start):]
+
+
+_SCRIPT_BEFORE_WORK_ON_THIS = _without(_without(SCRIPT, "$workOnThis = $env:", "$icon = "),
+                                       "if ($workOnThis) {", "$buttons.Controls.Add($copy)")
+
+
+def _command(script: str) -> tuple[str, ...]:
+    return ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode("ascii"))
+
+
+COMMAND = _command(SCRIPT)
+COMMAND_BEFORE_WORK_ON_THIS = _command(_SCRIPT_BEFORE_WORK_ON_THIS)
 
 
 def link_filled_in_by_the_window(app: str) -> str:
