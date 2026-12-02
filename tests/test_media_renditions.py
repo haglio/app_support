@@ -102,3 +102,15 @@ class TestTheVersionsAClipCanBeSwitchedBetween:
         stray = _original(media_root, "abc.mp4")
 
         assert renditions(str(stray), media_root) == []
+
+
+def test_in_the_reorganized_library_the_original_is_filed_where_the_enhanced_version_is_but_among_the_originals(
+        kino, media_root, tmp_path):
+    filed = Path("videos/2D/portrait/AI/external_site/provider")
+    enhanced = tmp_path / "library/items/enhanced" / filed / "scene one_topaz.mp4"
+    original = tmp_path / "library/items/originals" / filed / "scene one.mp4"
+    for video in (enhanced, original):
+        video.parent.mkdir(parents=True)
+        video.write_bytes(b"")
+
+    assert original_rendition(enhanced, media_root) == str(original)

@@ -4,7 +4,7 @@ from dataclasses import fields, replace
 from pathlib import Path
 
 from app_support import library_layout
-from app_support.library_layout import Place
+from app_support.library_layout import Filing, Place
 
 LIBRARY = Path("L:/library")
 
@@ -84,13 +84,13 @@ def test_where_an_item_is_filed_is_read_back_from_its_folders_in_any_of_the_tree
     filed = Place(stage="trash", item_type="videos", presentation="2D", geometry="portrait",
                   intelligence="AI", category="external_site", subcategory="a_site")
 
-    assert [library_layout.place_of(LIBRARY / tree / "trash" / folder / name, LIBRARY)
+    assert [library_layout.place_filed_at(LIBRARY / tree / "trash" / folder / name)
             for tree, name in (("items", "video one.mp4"), ("metadata", "video one.json"),
                                ("funscripts", "video one.funscript"))] == [filed, filed, filed]
 
 
 def test_a_file_outside_the_trees_or_short_of_a_leaf_folder_is_filed_nowhere():
-    assert [library_layout.place_of(LIBRARY / beside, LIBRARY)
+    assert [library_layout.place_filed_at(LIBRARY / beside)
             for beside in ("app_data/an_app/thumbnails/one.jpg", "items/originals/videos/2D/one.mp4")] == \
         [None, None]
 
@@ -99,7 +99,7 @@ def test_a_video_and_its_enhanced_version_share_one_funscript_kept_out_of_the_st
     folder = "videos/2D/landscape/AI/external_site/a_site"
     script = LIBRARY / "funscripts/non_trash" / folder / "video one.funscript"
 
-    assert [library_layout.funscript_of(LIBRARY / "items" / stage / folder / name, LIBRARY)
+    assert [library_layout.funscript_of(LIBRARY / "items" / stage / folder / name)
             for stage, name in (("originals", "video one.mp4"), ("enhanced", "video one_topaz.mp4"),
                                 ("inbox", "video one.mp4"))] == [script, script, script]
 
@@ -107,17 +107,36 @@ def test_a_video_and_its_enhanced_version_share_one_funscript_kept_out_of_the_st
 def test_a_trashed_videos_funscript_is_in_the_funscripts_own_trash():
     folder = "videos/VR/equirect_180_sbs/non_AI/full/other"
 
-    assert library_layout.funscript_of(LIBRARY / "items/trash" / folder / "video one.mp4", LIBRARY) == \
+    assert library_layout.funscript_of(LIBRARY / "items/trash" / folder / "video one.mp4") == \
         LIBRARY / "funscripts/trash" / folder / "video one.funscript"
 
 
 def test_a_flick_and_its_enhanced_version_share_one_sound_file_which_follows_them_into_trash():
     folder = "flicks/2D/portrait/non_AI/genaumacher/other"
 
-    assert [library_layout.sound_of(LIBRARY / "items" / stage / folder / name, LIBRARY)
+    assert [library_layout.sound_of(LIBRARY / "items" / stage / folder / name)
             for stage, name in (("originals", "flick one.mp4"), ("enhanced", "flick one_topaz.mp4"),
                                 ("trash", "flick one_topaz.mp4"))] == [
         LIBRARY / "audio/non_trash" / folder / "flick one.mp3",
         LIBRARY / "audio/non_trash" / folder / "flick one.mp3",
         LIBRARY / "audio/trash" / folder / "flick one.mp3",
     ]
+
+
+def test_until_the_library_is_reorganized_a_videos_funscript_and_record_mirror_the_videos_tree():
+    filing = Filing(LIBRARY, reorganized=False)
+    video = LIBRARY / "videos/videos/2D/non_AI/a_source/video one.mp4"
+
+    assert (filing.script_of(video), filing.record_of(video)) == (
+        LIBRARY / "videos/scripts/scripts/2D/non_AI/a_source/video one.funscript",
+        LIBRARY / "videos/metadata/2D/non_AI/a_source/video one.json")
+
+
+def test_once_the_library_is_reorganized_a_videos_funscript_and_record_are_in_the_trees_beside_the_items():
+    filing = Filing(LIBRARY, reorganized=True)
+    filed = "videos/2D/portrait/non_AI/full/other"
+    video = LIBRARY / "items/enhanced" / filed / "video one_topaz.mp4"
+
+    assert (filing.script_of(video), filing.record_of(video)) == (
+        LIBRARY / "funscripts/non_trash" / filed / "video one.funscript",
+        LIBRARY / "metadata/enhanced" / filed / "video one_topaz.json")
