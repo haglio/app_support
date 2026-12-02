@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-import logging
-import subprocess
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support.subprocess_utils import hidden_subprocess_kwargs, run_process_tree
-
-log = logging.getLogger(__name__)
+from app_support import video_probe
 
 PROBE_POINTS = (0.2, 0.5, 0.8)
 PROBE_SECONDS = 4.0
@@ -17,8 +13,6 @@ FRAMES_MEASURED_PER_SECOND = 2
 BLACK_AT_MOST = 24
 
 PICTURE_AT_LEAST = 0.5
-
-A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S = 60
 
 Corners = tuple[int, int, int, int]
 
@@ -80,41 +74,20 @@ def _even_for_ffmpegs_crop(left: int, upper: int, right: int, lower: int,
 
 
 def picture_of(video: Path) -> Picture | None:
-    probed = _probe(video)
-    if probed is None:
+    shape, seconds = video_probe.geometry(video), video_probe.duration_seconds(video)
+    if shape is None or seconds is None or shape.rotation % 360:
         return None
-    width, height, seconds = probed
-    return picture_inside([_measure(video, seconds * point, width, height) for point in PROBE_POINTS],
-                          width, height)
-
-
-def _probe(video: Path) -> tuple[int, int, float] | None:
-    said = _run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                 "stream=width,height:format=duration", "-of", "csv=p=0", str(video)])
-    try:
-        size, seconds = said.decode().split()[:2]
-        width, height = (int(side) for side in size.split(",")[:2])
-        return width, height, float(seconds)
-    except ValueError:
-        return None
+    return picture_inside([_measure(video, seconds * point, shape.width, shape.height) for point in PROBE_POINTS],
+                          shape.width, shape.height)
 
 
 def _measure(video: Path, at: float, width: int, height: int) -> Corners | None:
-    each_frame_as_its_rows_then_its_columns = (f"fps={FRAMES_MEASURED_PER_SECOND},format=gray,split[a][b];"
-             f"[a]scale=1:{height}:flags=area,transpose=1[rows];"
-             f"[b]scale={width}:1:flags=area[columns];[rows][columns]hstack")
-    said = _run(["ffmpeg", "-nostats", "-v", "error", "-ss", f"{at:.3f}", "-t", str(PROBE_SECONDS),
-                 "-i", str(video), "-an", "-filter_complex", each_frame_as_its_rows_then_its_columns, "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+    each_frame_as_its_rows_then_its_columns = (
+        f"fps={FRAMES_MEASURED_PER_SECOND},format=gray,split[a][b];"
+        f"[a]scale=1:{height}:flags=area,transpose=1[rows];"
+        f"[b]scale={width}:1:flags=area[columns];[rows][columns]hstack")
+    said = video_probe.run_behind_him([
+        "ffmpeg", "-nostats", "-v", "error", "-ss", f"{at:.3f}", "-t", str(PROBE_SECONDS), "-i", str(video),
+        "-an", "-filter_complex", each_frame_as_its_rows_then_its_columns, "-f", "rawvideo", "-pix_fmt", "gray", "-"])
     line = height + width
     return lit_corners((said[start:start + line] for start in range(0, len(said), line)), width, height)
-
-
-def _run(command: Sequence[str]) -> bytes:
-    try:
-        return run_process_tree(
-            list(command), timeout=A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S,
-            **hidden_subprocess_kwargs(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS),
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        log.warning("could not measure %s: %s", command[-1], exc)
-        return b""
