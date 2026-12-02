@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, fields, replace
 from itertools import product
-from pathlib import Path
+from pathlib import Path, PurePath
 
+from app_support import funscript, mirrored_tree
 from app_support.video_names import strip_processing_suffixes
 
-ITEMS, METADATA, FUNSCRIPTS, AUDIO = "items", "metadata", "funscripts", "audio"
+ITEMS = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
+METADATA, FUNSCRIPTS, AUDIO = "metadata", "funscripts", "audio"
 INBOX, ORIGINALS, ENHANCED, TRASH = "inbox", "originals", "enhanced", "trash"
 NON_TRASH = "non_trash"
 IMAGES, VIDEOS = "images", "videos"
@@ -51,30 +53,66 @@ class Place:
         return replace(self, stage=ENHANCED)
 
 
-def place_of(file: Path, library: Path) -> Place | None:
-    try:
-        tree, *layers, _name = Path(file).relative_to(library).parts
-    except ValueError:
+def place_filed_at(file: PurePath) -> Place | None:
+    found = _library_tree_and_place_of(file)
+    return None if found is None else found[2]
+
+
+def original_of(enhanced: Path) -> Path | None:
+    return _beside(enhanced, ITEMS, lambda filed: ORIGINALS, Path(enhanced).suffix)
+
+
+def funscript_of(video: Path) -> Path | None:
+    return _beside(video, FUNSCRIPTS, _trashed_or_not, ".funscript")
+
+
+def sound_of(flick: Path) -> Path | None:
+    return _beside(flick, AUDIO, _trashed_or_not, ".mp3")
+
+
+def _trashed_or_not(filed: Place) -> str:
+    return TRASH if filed.stage == TRASH else NON_TRASH
+
+
+def _beside(item: Path, tree: str, stage_for: Callable[[Place], str], suffix: str) -> Path | None:
+    found = _library_tree_and_place_of(item)
+    if found is None:
         return None
-    return Place(*layers) if tree in _STAGES and len(layers) == len(fields(Place)) else None
+    library, _tree, filed = found
+    name = f"{strip_processing_suffixes(Path(item).stem)}{suffix}"
+    return replace(filed, stage=stage_for(filed)).folder_in(library, tree) / name
 
 
-def records_folder(library: Path, *, reorganized: bool) -> Path:
-    return Path(library) / METADATA if reorganized else Path(library) / "videos" / METADATA
+def _library_tree_and_place_of(file: PurePath) -> tuple[Path, str, Place] | None:
+    folders = PurePath(file).parent.parts
+    for at, folder in enumerate(folders):
+        layers = folders[at + 1:at + 1 + len(fields(Place))]
+        if len(layers) == len(fields(Place)) and layers[0] in _STAGES.get(folder, ()):
+            return Path(*folders[:at]), folder, Place(*layers)
+    return None
 
 
-def funscript_of(video: Path, library: Path) -> Path:
-    return _kept_whatever_the_stage(video, library, FUNSCRIPTS, ".funscript")
+@dataclass(frozen=True)
+class Filing:
+    library: Path
+    reorganized: bool
 
+    @property
+    def _trees_of_today(self) -> Path:
+        return Path(self.library) / mirrored_tree.LIBRARY_DIR_NAME
 
-def sound_of(flick: Path, library: Path) -> Path:
-    return _kept_whatever_the_stage(flick, library, AUDIO, ".mp3")
+    @property
+    def records(self) -> Path:
+        return Path(self.library) / METADATA if self.reorganized else self._trees_of_today / METADATA
 
+    def record_of(self, item: Path) -> Path | None:
+        return mirrored_tree.record_path(item, self.records)
 
-def _kept_whatever_the_stage(item: Path, library: Path, tree: str, suffix: str) -> Path:
-    filed = place_of(item, library)
-    kept = replace(filed, stage=TRASH if filed.stage == TRASH else NON_TRASH)
-    return kept.folder_in(library, tree) / f"{strip_processing_suffixes(Path(item).stem)}{suffix}"
+    def script_of(self, video: Path) -> Path | None:
+        if self.reorganized:
+            return funscript_of(video)
+        return funscript.script_of(video, library=self._trees_of_today / mirrored_tree.LIBRARY_DIR_NAME,
+                                   scripts_tree=funscript.scripts_tree_in(self._trees_of_today))
 
 
 def every_folder(*, subcategories: Mapping[str, Iterable[str]], projections: Iterable[str],

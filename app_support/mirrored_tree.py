@@ -4,16 +4,16 @@ import os
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-from app_support import library_layout
 from app_support.json_store import read_json
 
 LIBRARY_DIR_NAME = "videos"
+REORGANIZED_LIBRARY_DIR_NAME = "items"
 PCLOUDS_MARK_ON_A_CONFLICTED_COPY = "[conflicted"
 
 
 def library_roots_beside(mirror_root: Path) -> tuple[Path, ...]:
     beside = Path(mirror_root).parent
-    return (beside / library_layout.ITEMS, beside / LIBRARY_DIR_NAME, beside)
+    return (beside / REORGANIZED_LIBRARY_DIR_NAME, beside / LIBRARY_DIR_NAME, beside)
 
 
 def mirrored_path(

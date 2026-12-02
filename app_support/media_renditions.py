@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app_support import kino_folder
+from app_support import kino_folder, library_layout
 from app_support.video_names import UPSCALE_SUFFIX
 
 _ORIGINAL_ROOT = "1_sorted"
@@ -20,6 +20,9 @@ def original_rendition(video_path: str | Path, media_root: str | Path | None) ->
     if not video_path or media_root is None:
         return ""
     video = Path(video_path)
+    among_the_originals = library_layout.original_of(video)
+    if among_the_originals is not None:
+        return str(among_the_originals) if among_the_originals.is_file() else ""
     filed = _filed_under(video)
     if filed is None:
         return ""

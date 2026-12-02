@@ -15,8 +15,8 @@ VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v")
 
 
 def _library_records() -> Path:
-    return library_layout.records_folder(Path(haglio_settings.value("library_root")),
-                                         reorganized=haglio_settings.library_is_reorganized())
+    return library_layout.Filing(Path(haglio_settings.value("library_root")),
+                                 reorganized=haglio_settings.library_is_reorganized()).records
 
 
 def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:
