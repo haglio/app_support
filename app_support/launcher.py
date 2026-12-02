@@ -221,7 +221,7 @@ def _variables(launcher: Launcher) -> dict[str, str]:
 
 
 
-def render(launcher: Launcher) -> str:
+def render(launcher: Launcher, *, before_work_on_this: bool = False) -> str:
     sections = [
         _header(launcher),
         ["Option Explicit", "", _declarations(launcher), ""],
@@ -231,7 +231,7 @@ def render(launcher: Launcher) -> str:
         _launch(launcher),
         _command(launcher),
         _QUOTE.splitlines(),
-        _tell(launcher).splitlines(),
+        _tell(launcher, before_work_on_this=before_work_on_this).splitlines(),
     ]
     if launcher.waits_for_updates:
         sections.append(_gates(launcher).splitlines())
@@ -737,7 +737,12 @@ def _the_apps_icon(launcher: Launcher) -> str:
             f'  told("{copyable_alert.APP_ID}") = {_text(copyable_alert.taskbar_identity(launcher.app))}\n')
 
 
-def _tell(launcher: Launcher) -> str:
+def _tell(launcher: Launcher, *, before_work_on_this: bool) -> str:
+    command = copyable_alert.COMMAND_BEFORE_WORK_ON_THIS if before_work_on_this else copyable_alert.COMMAND
+    work_on_this = "" if before_work_on_this else (
+        f'  told("{copyable_alert.WORK_ON_THIS_LINK}") = '
+        f'{_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}\n'
+        f'  told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root\n')
     take_down = "  TakeDownLoadingScreen\n" if launcher.loading_screen else ""
     return f"""\
 Sub Tell(message)
@@ -753,10 +758,8 @@ Function ShownWithCopy(message)
   Set told = shell.Environment("Process")
   told("{copyable_alert.TITLE}") = app
   told("{copyable_alert.MESSAGE}") = message
-  told("{copyable_alert.WORK_ON_THIS_LINK}") = {_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}
-  told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root
-{_the_apps_icon(launcher)}  On Error Resume Next
-  ShownWithCopy = shell.Run({_text(subprocess.list2cmdline(copyable_alert.COMMAND))}, 0, True) = 0
+{work_on_this}{_the_apps_icon(launcher)}  On Error Resume Next
+  ShownWithCopy = shell.Run({_text(subprocess.list2cmdline(command))}, 0, True) = 0
   If Err.Number <> 0 Then ShownWithCopy = False
   On Error GoTo 0
 End Function
@@ -873,7 +876,8 @@ def differences(checkout: Path) -> list[str]:
         path = checkout / file
         if not path.is_file():
             problems.append(f"{file}: declared in pyproject.toml and never rendered")
-        elif path.read_text(encoding="utf-8", errors="replace") != render(launcher):
+        elif path.read_text(encoding="utf-8", errors="replace") not in (
+                render(launcher), render(launcher, before_work_on_this=True)):
             problems.append(f"{file}: differs from its spec in pyproject.toml")
     problems += [f"{path.name}: a launcher with no spec in pyproject.toml, a fork from the rendered ones"
                  for path in sorted(checkout.glob("*.vbs")) if path.name not in specs]
