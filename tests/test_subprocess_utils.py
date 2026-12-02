@@ -233,3 +233,32 @@ def _timed_children_in(package: Path) -> list[str]:
 
 def test_every_child_the_package_gives_a_time_limit_is_run_as_a_whole_tree():
     assert _timed_children_in(_PACKAGE) == []
+
+
+class _StuckOnAStalledCloudFile:
+    returncode = None
+    _handle = 0
+
+    def __init__(self, arguments, **_kwargs) -> None:
+        pass
+
+    def communicate(self, timeout=None):
+        raise subprocess.TimeoutExpired("ffprobe", timeout)
+
+    def kill(self) -> None:
+        pass
+
+    def wait(self, timeout=None):
+        if timeout is None:
+            raise AssertionError("waited for good on a child that no kill can end")
+        raise subprocess.TimeoutExpired("ffprobe", timeout)
+
+
+def test_a_child_no_kill_can_end_is_left_behind_rather_than_waited_on_for_good(monkeypatch):
+    def refused(process: int) -> None:
+        raise OSError("AssignProcessToJobObject failed")
+
+    monkeypatch.setattr(win32, "JobObject", refused)
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_process_tree(["ffprobe", "cloud/scene one.mp4"], timeout=None, popen=_StuckOnAStalledCloudFile)
