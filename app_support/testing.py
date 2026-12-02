@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -119,3 +120,14 @@ def update_waiting_for(checkout: Path) -> Iterator[None]:
 
 def no_session_live():
     return patch("app_support.live_session.LIVE_SESSION", f"Local\\app-support-test-{uuid.uuid4().hex}")
+
+
+def ffprobe_answering(answers: dict[str, str]):
+    def answered(command, **_how):
+        asked = command[command.index("-show_entries") + 1] if "-show_entries" in command else None
+        return subprocess.CompletedProcess(command, 0, f"{answers.get(asked, '')}\n".encode(), b"")
+    return patch("app_support.video_probe.run_process_tree", side_effect=answered)
+
+
+def ffprobe_missing():
+    return patch("app_support.video_probe.run_process_tree", side_effect=FileNotFoundError("ffprobe"))
