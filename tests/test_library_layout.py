@@ -165,3 +165,7 @@ def test_what_is_kept_for_an_item_is_its_record_in_its_own_stage_and_its_funscri
         LIBRARY / "funscripts/non_trash" / filed / "video one.funscript",
         LIBRARY / "audio/non_trash" / filed / "video one.mp3",
     )
+
+
+def test_nothing_is_kept_for_a_file_outside_the_library():
+    assert library_layout.kept_for(Path("D:/downloads/video one.mp4")) == (None, None, None)
