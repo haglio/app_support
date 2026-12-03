@@ -96,9 +96,16 @@ def test_a_window_on_top_is_never_stacked_under_one_that_is_not():
 
 
 def test_a_window_not_on_top_rises_over_other_programs_when_an_on_top_one_is_picked():
-    windows = StandInWindows(on_top={DASHBOARD, MAIN})
+    windows = StandInWindows(on_top={DASHBOARD})
     bring_forward_with(_family(DASHBOARD, MAIN, BROWSER), windows, DASHBOARD)
-    assert windows.stacking() == [("under", MAIN, DASHBOARD), ("raise", BROWSER)]
+    assert windows.stacking() == [("raise", MAIN), ("raise", BROWSER)]
+
+
+def test_a_window_on_top_is_left_over_an_on_top_one_that_is_picked():
+    windows = StandInWindows(on_top={DASHBOARD, MAIN}, stacked=[MAIN, DASHBOARD])
+    what_became = bring_forward_with(_family(DASHBOARD, MAIN), windows, DASHBOARD)
+    assert windows.stacking() == []
+    assert dict(what_became) == {MAIN: "already in front"}
 
 
 def test_bringing_them_forward_says_what_became_of_each_window():
