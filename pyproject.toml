@@ -95,6 +95,9 @@ unread-dataclass-fields = ["Favorite.page",
                            "RunRecord.exit_code",
                            "Screens.virtual",
                            "Screens.primary"]
+# How often Fun Time and Origenerator keep a window family out of Alt+Tab,
+# read by each app's windows_together.
+unread-constants = ["KEEP_OUT_OF_ALT_TAB_EVERY_S"]
 
 # The loading screen's window, its Windows calls and its process are not
 # unit-tested, until the window is a module of its own that not-unit-tested names.

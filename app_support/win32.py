@@ -880,6 +880,7 @@ _STACKING = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_NOOWNERZORDER
 class Win32Windows:
     def __init__(self, *, user32=_user32, ole32=_ole32) -> None:
         user = user32()
+        self._user = user
         self._ole32 = ole32
         self._ancestor = _declare(user, "GetAncestor", wintypes.HWND, wintypes.HWND, wintypes.UINT)
         self._visible = _declare(user, "IsWindowVisible", wintypes.BOOL, wintypes.HWND)
@@ -909,7 +910,7 @@ class Win32Windows:
         return bool(self._iconic(hwnd))
 
     def is_on_top(self, hwnd: int) -> bool:
-        return bool(self._style(hwnd, _GWL_EXSTYLE) & _WS_EX_TOPMOST)
+        return _kept_on_top(self._user, hwnd)
 
     def kept_out_of_alt_tab(self, hwnd: int) -> bool:
         style = self._style(hwnd, _GWL_EXSTYLE)
