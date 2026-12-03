@@ -135,6 +135,17 @@ def test_an_items_record_is_found_from_the_items_beside_the_records_in_the_reorg
     assert record_path(tmp_path / "items" / filed / "scene one.mp4", records) ==         records / filed / "scene one.json"
 
 
+def test_a_video_under_any_of_the_trees_is_placed_without_asking_the_disk_where_it_really_is(
+        tmp_path: Path, monkeypatch):
+    def never(self, *_how, **_strictly):
+        raise AssertionError(f"resolved {self}")
+
+    monkeypatch.setattr(Path, "resolve", never)
+    records = tmp_path / "videos" / "metadata"
+
+    assert record_path(tmp_path / "videos" / "videos" / "2D" / "scene one.mp4", records) ==         records / "2D" / "scene one.json"
+
+
 def test_a_video_kept_in_a_library_elsewhere_has_its_record_measured_from_that_library(
         tmp_path: Path):
     records = tmp_path / "videos" / "metadata"

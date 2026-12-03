@@ -23,10 +23,11 @@ def mirrored_path(
     mirror_root: Path,
     suffix: str,
 ) -> Path | None:
-    for root in roots:
-        relative = relative_under(source, root)
-        if relative is not None:
-            return (Path(mirror_root) / relative).with_suffix(suffix)
+    for ask_the_disk in (False, True):
+        for root in roots:
+            relative = relative_under(source, root, ask_the_disk=ask_the_disk)
+            if relative is not None:
+                return (Path(mirror_root) / relative).with_suffix(suffix)
     return None
 
 
