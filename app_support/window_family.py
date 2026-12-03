@@ -4,6 +4,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+KEEP_OUT_OF_ALT_TAB_EVERY_S = 1.0
+
 
 class Windows(Protocol):
     def root_of(self, hwnd: int) -> int: ...
@@ -49,6 +51,10 @@ def others_among(family: WindowFamily, windows: Windows) -> int:
     places = [stack.index(hwnd) for hwnd in ours if hwnd in stack]
     between = stack[min(places):max(places) + 1] if places else []
     return sum(1 for hwnd in between if hwnd not in ours)
+
+
+def say_what_became(what_became: Sequence[tuple[int, str]], name_of: Callable[[int], str]) -> str:
+    return "; ".join(f"{name_of(hwnd)} was {what}" for hwnd, what in what_became)
 
 
 def let_back_into_alt_tab(family: WindowFamily, windows: Windows) -> None:

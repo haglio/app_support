@@ -41,5 +41,6 @@ daemon_threads  # app_support/pcloud/server.py, ThreadingHTTPServer reads it as 
 
 # --- read only by the apps ---
 virtual  # app_support/loading_screen.py Screens, read by fun_time/overlay_window.py to tell when the monitors change
+KEEP_OUT_OF_ALT_TAB_EVERY_S  # app_support/window_family.py, read by fun_time and origenerator's windows_together
 
 # --- accepted only until every caller has stopped passing it ---

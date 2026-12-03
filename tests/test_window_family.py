@@ -10,6 +10,7 @@ from app_support.window_family import (
     keep_out_of_alt_tab,
     let_back_into_alt_tab,
     others_among,
+    say_what_became,
 )
 
 DASHBOARD, MAIN, PORTRAIT, BROWSER, STRANGER = 10, 20, 30, 40, 99
@@ -200,3 +201,9 @@ def test_a_failing_handler_does_not_end_the_watch(caplog):
     watch = DesktopEventWatch([], fail)
     watch._heard(None, 3, 7, 0, 0, 0, 0)
     assert "handler failed" in caplog.text
+
+
+def test_what_became_of_each_window_is_said_by_name_in_turn():
+    names = {MAIN: "the Main Funestra", BROWSER: "the browser"}
+    assert say_what_became([(MAIN, "brought forward"), (BROWSER, "left hidden")], names.get) == (
+        "the Main Funestra was brought forward; the browser was left hidden")
