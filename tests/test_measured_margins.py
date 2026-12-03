@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from app_support.black_margins import Picture
+from app_support.measured_margins import MeasuredMargins, measured_margins_in
+
+PILLARBOXED = Picture(1440, 1080, 240, 0)
+
+
+class _Measures:
+    def __init__(self, picture: Picture | None = PILLARBOXED) -> None:
+        self.picture = picture
+        self.measured: list[Path] = []
+
+    def __call__(self, video: Path) -> Picture | None:
+        self.measured.append(video)
+        return self.picture
+
+
+def _video(tmp_path: Path, name: str = "scene.mp4", size: int = 10) -> Path:
+    video = tmp_path / name
+    video.write_bytes(b"x" * size)
+    return video
+
+
+def _margins(tmp_path: Path, measure=None) -> MeasuredMargins:
+    return MeasuredMargins(tmp_path / "record.json", measure=measure or _Measures())
+
+
+def test_a_video_never_measured_is_not_known(tmp_path):
+    assert _margins(tmp_path).known(_video(tmp_path)) == (False, None)
+
+
+def test_a_measured_video_is_known_to_every_app_that_reads_the_record(tmp_path):
+    video = _video(tmp_path)
+
+    assert _margins(tmp_path).measure(video) == PILLARBOXED
+    assert _margins(tmp_path).known(video) == (True, PILLARBOXED)
+
+
+def test_a_video_with_no_margins_is_known_to_have_none(tmp_path):
+    video = _video(tmp_path)
+    _margins(tmp_path, _Measures(None)).measure(video)
+
+    assert _margins(tmp_path).known(video) == (True, None)
+
+
+def test_a_video_changed_since_it_was_measured_is_not_known(tmp_path):
+    video = _video(tmp_path)
+    _margins(tmp_path).measure(video)
+
+    _video(tmp_path, size=20)
+
+    assert _margins(tmp_path).known(video) == (False, None)
+
+
+def test_a_video_redated_since_it_was_measured_is_not_known(tmp_path):
+    video = _video(tmp_path)
+    _margins(tmp_path).measure(video)
+
+    os.utime(video, ns=(1, 1))
+
+    assert _margins(tmp_path).known(video) == (False, None)
+
+
+def test_a_video_gone_from_disk_is_never_measured(tmp_path):
+    measures = _Measures()
+
+    assert _margins(tmp_path, measures).measure(tmp_path / "gone.mp4") is None
+    assert measures.measured == []
+    assert not _margins(tmp_path).on_disk(tmp_path / "gone.mp4")
+
+
+def test_a_record_that_cannot_be_read_counts_as_nothing_measured(tmp_path):
+    video = _video(tmp_path)
+    (tmp_path / "record.json").write_text("{not json", encoding="utf-8")
+
+    assert _margins(tmp_path).known(video) == (False, None)
+
+
+def test_a_record_written_keeps_what_another_app_wrote_meanwhile(tmp_path):
+    first, second = _video(tmp_path, "one.mp4"), _video(tmp_path, "two.mp4")
+    one_app, another = _margins(tmp_path), _margins(tmp_path)
+
+    another.measure(first)
+    one_app.measure(second)
+
+    assert _margins(tmp_path).known(first) == (True, PILLARBOXED)
+    assert _margins(tmp_path).known(second) == (True, PILLARBOXED)
+
+
+def test_the_record_lives_in_the_librarys_app_data_for_funestra(tmp_path):
+    margins = measured_margins_in(tmp_path, measure=_Measures())
+
+    margins.measure(_video(tmp_path))
+
+    assert (tmp_path / "app_data" / "funestra" / "black_margins.json").is_file()
