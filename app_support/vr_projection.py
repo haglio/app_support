@@ -23,7 +23,7 @@ OF_VR_VIDEOS: tuple[str, ...] = (
     FISHEYE_220_SBS,
 )
 
-_HINTS_IN_A_FILE_NAME: tuple[tuple[str, str], ...] = (
+HINTS_IN_A_FILE_NAME: tuple[tuple[str, str], ...] = (
     ("mkx200", MKX200_SBS),
     ("fisheye", FISHEYE_190_SBS),
     ("rf52", FISHEYE_190_SBS),
@@ -35,7 +35,7 @@ _HINTS_IN_A_FILE_NAME: tuple[tuple[str, str], ...] = (
 
 def named_in(file_name: str) -> str | None:
     lowered = file_name.lower()
-    return next((projection for hint, projection in _HINTS_IN_A_FILE_NAME if hint in lowered), None)
+    return next((projection for hint, projection in HINTS_IN_A_FILE_NAME if hint in lowered), None)
 
 
 def of_a_vr_video(file_name: str) -> str:
