@@ -67,9 +67,8 @@ def filed_again(item: Path, **layers: str) -> Path | None:
 
 
 def kept_for(item: Path) -> tuple[Path, Path, Path]:
-    record = filed_again(item, stage=place_filed_at(item).stage)
-    library, _tree, filed = _library_tree_and_place_of(item)
-    return (filed.folder_in(library, METADATA) / f"{record.stem}.json", funscript_of(item), sound_of(item))
+    library, _tree, _filed = _library_tree_and_place_of(item)
+    return (mirrored_tree.record_path(item, library / METADATA), funscript_of(item), sound_of(item))
 
 
 def original_of(enhanced: Path) -> Path | None:
