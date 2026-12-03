@@ -68,12 +68,14 @@ def bring_forward_with(family: WindowFamily, windows: Windows,
                 what_became.append((hwnd, "left minimized"))
                 continue
             windows.restore_without_activating(hwnd)
-        on_top = windows.is_on_top(hwnd)
-        if on_top == picked_on_top:
+        if windows.is_on_top(hwnd):
+            what_became.append((hwnd, "brought back" if brought_back else "already in front"))
+            continue
+        if picked_on_top:
+            windows.raise_over_every_window_not_on_top(hwnd)
+        else:
             windows.stack_under(hwnd, last_in_the_chain)
             last_in_the_chain = hwnd
-        elif not on_top:
-            windows.raise_over_every_window_not_on_top(hwnd)
         what_became.append(
             (hwnd, "brought back and brought forward" if brought_back else "brought forward"))
     return what_became
