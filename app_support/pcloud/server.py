@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
 from app_support.pcloud.api import PCloudRefused
-from app_support.pcloud.fetching import CHUNK_BYTES, Entry, Fetcher, NotInPCloud
+from app_support.pcloud.fetching import BEING_READ, CHUNK_BYTES, Entry, Fetcher, NotInPCloud
 from app_support.pcloud.spans import asked_span
 from app_support.threading_utils import start_daemon_thread
 
@@ -97,7 +97,7 @@ class LoopbackServer:
         owner = f"reading {entry.key}"
         following = entry.chunks_holding((index + 1) * self._chunk_bytes, (index + 1 + READ_AHEAD_CHUNKS) * self._chunk_bytes,
                                          self._chunk_bytes)
-        self._fetcher.plan(owner, [(entry, later) for later in following], being_read=True)
+        self._fetcher.plan(owner, [(entry, later) for later in following], urgency=BEING_READ)
         with self._lock:
             self._read_ahead[owner] = None
             self._read_ahead.move_to_end(owner)

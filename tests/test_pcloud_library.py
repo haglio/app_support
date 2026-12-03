@@ -53,6 +53,22 @@ def test_the_spans_wished_for_files_to_come_are_fetched_into_the_cache_ahead_of_
                                    ("/library/video one.mp4", 0, 16)]
 
 
+def test_what_each_wished_file_needs_to_open_is_fetched_before_the_rest_of_any_of_them_so_a_long_video_holds_up_no_file_after_it(
+        tmp_path: Path):
+    with FakePCloud({"/library/video one.mp4": _CONTENT, "/library/image one.png": _CONTENT}) as cloud,             _library(cloud, tmp_path) as library:
+        library.prefetch("main", [
+            Wish(tmp_path / "library" / "video one.mp4", lambda entry: [(0, 32), (entry.size - 1, entry.size)]),
+            Wish(tmp_path / "library" / "image one.png", lambda entry: [(0, entry.size)]),
+        ])
+        library.plan_wished()
+        while library.fetch_one():
+            pass
+
+        assert cloud.downloads == [("/library/video one.mp4", 0, 16), ("/library/video one.mp4", 32, 40),
+                                   ("/library/image one.png", 0, 16), ("/library/image one.png", 16, 32),
+                                   ("/library/image one.png", 32, 40), ("/library/video one.mp4", 16, 32)]
+
+
 def test_a_wish_for_a_file_pcloud_lacks_or_one_kept_nowhere_in_pcloud_is_passed_over(tmp_path: Path):
     with FakePCloud({"/library/video one.mp4": _CONTENT}) as cloud, _library(cloud, tmp_path) as library:
         library.prefetch("main", [Wish(tmp_path / "library" / "gone.mp4", lambda _entry: [(0, 1)]),
