@@ -1,21 +1,17 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 
 
-def when_words(when: datetime | date | str, now: datetime | None = None) -> str:
+def when_words(when: datetime | date | str, now: datetime | None = None, zone: tzinfo | None = None) -> str:
     moment = _moment_of(when) if isinstance(when, str) else when
     if moment is None:
         return str(when)
-    today = (now or datetime.now().astimezone()).date()
+    today = (now or datetime.now(UTC)).astimezone(zone).date()
     if isinstance(moment, datetime):
-        local = moment.astimezone(now.tzinfo if now else None)
-        return f"{_day_word(local.date(), today)}, {local:%H:%M} on {_date_words(local.date())}"
-    return f"{_day_word(moment, today)}, {_date_words(moment)}"
-
-
-def _date_words(day: date) -> str:
-    return f"{day.day} {day:%b}, {day.year}"
+        local = moment.astimezone(zone)
+        return f"{_day_word(local.date(), today)} {local:%Y/%m/%d %H:%M}"
+    return f"{_day_word(moment, today)} {moment:%Y/%m/%d}"
 
 
 def _moment_of(stamp: str) -> datetime | date | None:
