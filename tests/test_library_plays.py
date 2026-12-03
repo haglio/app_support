@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app_support import library_plays
+
+ITEMS = Path("L:/library/items")
+NO_MODEL_MADE = "videos/2D/landscape/non_AI/full/other"
+A_MODEL_MADE = "videos/2D/portrait/AI/origenerator/a_workflow"
+IN_VR = "videos/VR/equirect_180_sbs/non_AI/full/other"
+
+
+def test_the_folders_played_are_the_enhanced_and_the_originals_of_one_item_type():
+    assert library_plays.folders_played(Path("L:/library"), "videos") == (
+        ITEMS / "enhanced/videos", ITEMS / "originals/videos")
+
+
+def test_an_original_no_model_made_plays_and_so_does_a_vr_one():
+    found = [ITEMS / "originals" / NO_MODEL_MADE / "video one.mp4",
+             ITEMS / "originals" / IN_VR / "video two.mp4"]
+
+    assert library_plays.played(found) == found
+
+
+def test_an_original_a_model_made_waits_for_its_enhanced_version():
+    original = ITEMS / "originals" / A_MODEL_MADE / "video one.mp4"
+    enhanced = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
+
+    assert library_plays.played([original, enhanced]) == [enhanced]
+
+
+def test_a_video_with_an_enhanced_version_plays_once_as_that_version():
+    original = ITEMS / "originals" / NO_MODEL_MADE / "Video One.mkv"
+    enhanced = ITEMS / "enhanced" / NO_MODEL_MADE / "video one_prob4.mp4"
+    another = ITEMS / "originals" / NO_MODEL_MADE / "video three.mp4"
+
+    assert library_plays.played([original, enhanced, another]) == [enhanced, another]
+
+
+def test_what_is_played_is_handed_back_spelled_as_it_was_found():
+    found = [str(ITEMS / "originals" / NO_MODEL_MADE / "video one.mp4")]
+
+    assert library_plays.played(found) == found
+
+
+def test_a_video_kept_outside_the_reorganized_library_plays():
+    found = [Path("L:/library/videos/videos/2D/AI/portrait/a_site/video one.mp4")]
+
+    assert library_plays.played(found) == found
