@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
+from app_support.file_channel import read_whole
 from app_support.siblings import primary_checkout_of
 from app_support.win32 import process_started
 
@@ -133,7 +134,7 @@ def a_session_claims_the_osr2(place: Path) -> bool:
 
 def the_osr2_claim_in(claim_file: Path) -> Process | None:
     try:
-        claim = _A_CLAIM.fullmatch(claim_file.read_text(encoding="utf-8").strip())
+        claim = _A_CLAIM.fullmatch(read_whole(claim_file).strip())
     except FileNotFoundError:
         return None
     return None if claim is None else _process_of(claim)
@@ -141,7 +142,7 @@ def the_osr2_claim_in(claim_file: Path) -> Process | None:
 
 def _read(path: Path, line: re.Pattern) -> re.Match | None:
     try:
-        return line.fullmatch(path.read_text(encoding="utf-8").strip())
+        return line.fullmatch(read_whole(path).strip())
     except OSError:
         return None
 

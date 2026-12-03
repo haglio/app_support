@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from app_support import file_channel
 from app_support import origenerator_handoff as handoff
+from app_support.file_held_alone import held_alone, let_go_of
 from app_support.win32 import process_started
 
 
@@ -204,6 +206,24 @@ class TestTheSessionsClaim:
         with pytest.raises((PermissionError, IsADirectoryError)):
             handoff.the_osr2_claim_in(tmp_path / handoff.SESSION)
         assert not handoff.a_session_claims_the_osr2(tmp_path)
+
+
+class TestALineBeingReplaced:
+    @pytest.mark.parametrize(("name", "line", "read_back"), [
+        (handoff.OFFER, _this_process(),
+         lambda place: handoff.the_offer_in(place) == handoff.Offer(handoff.this_process(), starting=False)),
+        (handoff.SHOWING, f"{_this_process()} portrait",
+         lambda place: handoff.the_shape_shown_in(place, by=handoff.this_process()) == "portrait"),
+        (handoff.SESSION, _this_process(),
+         lambda place: handoff.the_osr2_claim_in(place / handoff.SESSION) == handoff.this_process()),
+    ], ids=["offer", "slideshow mark", "claim"])
+    def test_a_line_its_writer_holds_for_a_moment_is_read_once_the_writer_lets_go(
+            self, tmp_path: Path, monkeypatch, name: str, line: str, read_back):
+        _write(tmp_path, name, line)
+        held = held_alone(tmp_path / name)
+        monkeypatch.setattr(file_channel.time, "sleep", lambda seconds: let_go_of(held))
+
+        assert read_back(tmp_path)
 
 
 class TestWhereTheyMeet:
