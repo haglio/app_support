@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import astuple, dataclass, fields, replace
+from dataclasses import asdict, astuple, dataclass, fields, replace
 from itertools import product
 from pathlib import Path, PurePath
 
@@ -68,11 +68,7 @@ def filed_again(item: Path, **layers: str) -> Path | None:
 
 def sent_copy_of(original: Path) -> Path | None:
     filed = place_filed_at(original)
-    return None if filed is None else _filed(original, **_layers_of(filed.in_the_inbox()))
-
-
-def _layers_of(place: Place) -> dict[str, str]:
-    return {layer.name: getattr(place, layer.name) for layer in fields(Place)}
+    return None if filed is None else _filed(original, **asdict(filed.in_the_inbox()))
 
 
 def kept_for(item: Path) -> tuple[Path | None, Path | None, Path | None]:
