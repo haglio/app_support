@@ -894,6 +894,7 @@ class Win32Windows:
         self._show = _declare(user, "ShowWindow", wintypes.BOOL, wintypes.HWND, ctypes.c_int)
         self._window_at = _declare(user, "GetWindow", wintypes.HWND, wintypes.HWND, wintypes.UINT)
         self._top_window = _declare(user, "GetTopWindow", wintypes.HWND, wintypes.HWND)
+        self._title_length = _declare(user, "GetWindowTextLengthW", ctypes.c_int, wintypes.HWND)
 
     def root_of(self, hwnd: int) -> int:
         root = self._ancestor(hwnd, _GA_ROOT) or 0
@@ -945,6 +946,14 @@ class Win32Windows:
                 found.append(hwnd)
             hwnd = self._window_at(hwnd, _GW_HWNDNEXT) or 0
         return found + [hwnd for hwnd in hwnds if hwnd not in found]
+
+    def shown_top_to_bottom(self) -> list[int]:
+        found, hwnd = [], self._top_window(None) or 0
+        while hwnd:
+            if self.is_shown(hwnd) and not self.is_minimized(hwnd) and self._title_length(hwnd):
+                found.append(hwnd)
+            hwnd = self._window_at(hwnd, _GW_HWNDNEXT) or 0
+        return found
 
     def restore_without_activating(self, hwnd: int) -> None:
         self._show(hwnd, _SW_SHOWNOACTIVATE)
