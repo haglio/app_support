@@ -11,7 +11,7 @@ from app_support import haglio_settings
 from app_support.file_channel import write_whole
 from app_support.pcloud.api import PCloudRefused
 from app_support.pcloud.chunks import ChunkStore
-from app_support.pcloud.fetching import CHUNK_BYTES, Entry, Fetcher, NotInPCloud
+from app_support.pcloud.fetching import CHUNK_BYTES, OPENS_A_FILE, Entry, Fetcher, NotInPCloud
 from app_support.pcloud.places import (
     CloudPlaces,
     library_in_pcloud,
@@ -85,22 +85,29 @@ class PCloudLibrary:
         with self._lock:
             wished, self._wished = self._wished, {}
         for owner, wishes in wished.items():
-            self._fetcher.plan(owner, self._wanted(wishes))
+            to_open, for_later = self._wanted(wishes)
+            self._fetcher.plan(f"{owner}, to open", to_open, urgency=OPENS_A_FILE)
+            self._fetcher.plan(owner, for_later)
         self._store.trim(cap_bytes=self._cap_bytes, keeping=self._fetcher.keeping(),
                          leave_free_bytes=self._leave_free_bytes)
 
     def fetch_one(self) -> bool:
         return self._fetcher.work_one()
 
-    def _wanted(self, wishes: list[Wish]) -> list[tuple[Entry, int]]:
-        wanted: dict[tuple[Entry, int], None] = {}
+    def _wanted(self, wishes: list[Wish]) -> tuple[list[tuple[Entry, int]], list[tuple[Entry, int]]]:
+        to_open: dict[tuple[Entry, int], None] = {}
+        for_later: dict[tuple[Entry, int], None] = {}
         for wish in wishes:
             entry = self._entry_of(wish.path)
             if entry is None:
                 continue
-            for start, stop in wish.spans(entry):
-                wanted.update(dict.fromkeys((entry, index) for index in entry.chunks_holding(start, stop, self._chunk_bytes)))
-        return list(wanted)
+            spans = wish.spans(entry)
+            after_the_first = to_open if spans == [(0, entry.size)] else for_later
+            for start, stop in spans:
+                chunks = [(entry, index) for index in entry.chunks_holding(start, stop, self._chunk_bytes)]
+                to_open.update(dict.fromkeys(chunks[:1]))
+                after_the_first.update(dict.fromkeys(chunks[1:]))
+        return list(to_open), [chunk for chunk in for_later if chunk not in to_open]
 
     def _entry_of(self, path: Path) -> Entry | None:
         cloud = self._places.cloud_path_of(path)

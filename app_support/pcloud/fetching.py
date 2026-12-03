@@ -24,6 +24,7 @@ A_LISTING_IS_ASKED_AGAIN_AFTER_S = 600
 A_LISTING_LACKING_A_FILE_IS_ASKED_AGAIN_AFTER_S = 2
 ANOTHER_WRITERS_CHUNK_IS_LOOKED_FOR_EVERY_S = 0.02
 A_DOWNLOADS_ATTEMPTS = 3
+OPENS_A_FILE, BEING_READ, FOR_LATER = range(3)
 
 
 class NotInPCloud(LookupError):
@@ -52,7 +53,7 @@ class Fetcher:
         self._listings: dict[str, tuple[dict[str, CloudFile], float]] = {}
         self._plans: dict[str, deque[tuple[Entry, int]]] = {}
         self._planned_files: dict[str, frozenset[str]] = {}
-        self._being_read: set[str] = set()
+        self._urgency: dict[str, int] = {}
         self._lock = threading.Lock()
         self._work_arrived = threading.Condition(self._lock)
         self._closed = False
@@ -84,11 +85,11 @@ class Fetcher:
             self._sleep(ANOTHER_WRITERS_CHUNK_IS_LOOKED_FOR_EVERY_S)
         return self._store.read(entry.key, index)
 
-    def plan(self, owner: str, wanted: list[tuple[Entry, int]], *, being_read: bool = False) -> None:
+    def plan(self, owner: str, wanted: list[tuple[Entry, int]], *, urgency: int = FOR_LATER) -> None:
         with self._lock:
             self._plans[owner] = deque(wanted)
             self._planned_files[owner] = frozenset(entry.key for entry, _ in wanted)
-            (self._being_read.add if being_read else self._being_read.discard)(owner)
+            self._urgency[owner] = urgency
             self._work_arrived.notify_all()
 
     def keeping(self) -> set[str]:
@@ -121,7 +122,7 @@ class Fetcher:
 
     def _next_wanted(self) -> tuple[Entry, int] | None:
         with self._lock:
-            owners = sorted(self._plans, key=lambda owner: owner not in self._being_read)
+            owners = sorted(self._plans, key=self._urgency.__getitem__)
             for owner in owners:
                 wanted = self._plans[owner]
                 while wanted:

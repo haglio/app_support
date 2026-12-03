@@ -6,7 +6,13 @@ import pytest
 
 from app_support.pcloud.api import PCloud, read_span
 from app_support.pcloud.chunks import ChunkStore
-from app_support.pcloud.fetching import A_DOWNLOADS_ATTEMPTS, Fetcher, NotInPCloud
+from app_support.pcloud.fetching import (
+    A_DOWNLOADS_ATTEMPTS,
+    BEING_READ,
+    OPENS_A_FILE,
+    Fetcher,
+    NotInPCloud,
+)
 from app_support.pcloud.testing import FakePCloud
 from app_support.threading_utils import start_daemon_thread, wait_until
 
@@ -175,12 +181,27 @@ def test_what_a_player_is_reading_through_is_fetched_before_anything_planned_for
         fetcher = _fetcher(cloud, tmp_path)
         playing, next_up = fetcher.entry(_VIDEO), fetcher.entry(other)
         fetcher.plan("main", [(next_up, 0), (next_up, 1)])
-        fetcher.plan("read ahead", [(playing, 1), (playing, 2)], being_read=True)
+        fetcher.plan("read ahead", [(playing, 1), (playing, 2)], urgency=BEING_READ)
 
         while fetcher.work_one():
             pass
 
         assert cloud.downloads == [(_VIDEO, 16, 32), (_VIDEO, 32, 40), (other, 0, 16), (other, 16, 32)]
+
+
+def test_what_a_file_to_come_needs_to_open_is_fetched_before_what_a_player_is_reading_through(tmp_path: Path):
+    other = "/library/video two.mp4"
+    with FakePCloud({_VIDEO: _CONTENT, other: _CONTENT}) as cloud:
+        fetcher = _fetcher(cloud, tmp_path)
+        playing, next_up = fetcher.entry(_VIDEO), fetcher.entry(other)
+        fetcher.plan("read ahead", [(playing, 1), (playing, 2)], urgency=BEING_READ)
+        fetcher.plan("main", [(next_up, 1)])
+        fetcher.plan("main, to open", [(next_up, 0)], urgency=OPENS_A_FILE)
+
+        while fetcher.work_one():
+            pass
+
+        assert cloud.downloads == [(other, 0, 16), (_VIDEO, 16, 32), (_VIDEO, 32, 40), (other, 16, 32)]
 
 
 def test_a_worker_fetches_whatever_is_planned_as_it_is_planned_until_the_fetcher_closes(tmp_path: Path):
