@@ -58,6 +58,20 @@ def place_filed_at(file: PurePath) -> Place | None:
     return None if found is None else found[2]
 
 
+def filed_again(item: Path, **layers: str) -> Path | None:
+    found = _library_tree_and_place_of(item)
+    if found is None:
+        return None
+    library, tree, filed = found
+    return replace(filed, **layers).folder_in(library, tree) / Path(item).name
+
+
+def kept_for(item: Path) -> tuple[Path, Path, Path]:
+    record = filed_again(item, stage=place_filed_at(item).stage)
+    library, _tree, filed = _library_tree_and_place_of(item)
+    return (filed.folder_in(library, METADATA) / f"{record.stem}.json", funscript_of(item), sound_of(item))
+
+
 def original_of(enhanced: Path) -> Path | None:
     return _beside(enhanced, ITEMS, lambda filed: ORIGINALS, Path(enhanced).suffix)
 
@@ -102,6 +116,10 @@ class Filing:
         return Path(self.library) / mirrored_tree.LIBRARY_DIR_NAME
 
     @property
+    def items(self) -> Path:
+        return Path(self.library) / ITEMS if self.reorganized else self._trees_of_today / mirrored_tree.LIBRARY_DIR_NAME
+
+    @property
     def records(self) -> Path:
         return Path(self.library) / METADATA if self.reorganized else self._trees_of_today / METADATA
 
@@ -111,7 +129,7 @@ class Filing:
     def script_of(self, video: Path) -> Path | None:
         if self.reorganized:
             return funscript_of(video)
-        return funscript.script_of(video, library=self._trees_of_today / mirrored_tree.LIBRARY_DIR_NAME,
+        return funscript.script_of(video, library=self.items,
                                    scripts_tree=funscript.scripts_tree_in(self._trees_of_today))
 
 

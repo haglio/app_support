@@ -140,3 +140,28 @@ def test_once_the_library_is_reorganized_a_videos_funscript_and_record_are_in_th
     assert (filing.script_of(video), filing.record_of(video)) == (
         LIBRARY / "funscripts/non_trash" / filed / "video one.funscript",
         LIBRARY / "metadata/enhanced" / filed / "video one_topaz.json")
+
+
+def test_the_tree_the_items_themselves_are_in_is_the_videos_tree_until_the_library_is_reorganized():
+    assert [Filing(LIBRARY, reorganized=reorganized).items for reorganized in (False, True)] ==         [LIBRARY / "videos/videos", LIBRARY / "items"]
+
+
+def test_an_item_filed_again_keeps_its_name_and_every_layer_it_is_not_given_anew():
+    folder = "videos/2D/{}/non_AI/full/other"
+    waiting = LIBRARY / "items/inbox" / folder.format("unspecified_geometry") / "video one.mp4"
+
+    assert library_layout.filed_again(waiting, stage="originals", geometry="landscape") ==         LIBRARY / "items/originals" / folder.format("landscape") / "video one.mp4"
+
+
+def test_a_file_outside_the_library_cannot_be_filed_again():
+    assert library_layout.filed_again(Path("D:/downloads/video one.mp4"), stage="originals") is None
+
+
+def test_what_is_kept_for_an_item_is_its_record_in_its_own_stage_and_its_funscript_and_sound_outside_the_stages():
+    filed = "videos/2D/portrait/AI/external_site/a_site"
+
+    assert library_layout.kept_for(LIBRARY / "items/enhanced" / filed / "video one_topaz.mp4") == (
+        LIBRARY / "metadata/enhanced" / filed / "video one_topaz.json",
+        LIBRARY / "funscripts/non_trash" / filed / "video one.funscript",
+        LIBRARY / "audio/non_trash" / filed / "video one.mp3",
+    )
