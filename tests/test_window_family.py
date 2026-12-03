@@ -9,6 +9,7 @@ from app_support.window_family import (
     bring_forward_with,
     keep_out_of_alt_tab,
     let_back_into_alt_tab,
+    others_among,
 )
 
 DASHBOARD, MAIN, PORTRAIT, BROWSER, STRANGER = 10, 20, 30, 40, 99
@@ -116,6 +117,21 @@ def test_bringing_them_forward_says_what_became_of_each_window():
         BROWSER: "left hidden"}
 
 
+def test_another_programs_window_between_the_familys_windows_is_counted():
+    windows = StandInWindows(stacked=[STRANGER, DASHBOARD, 77, MAIN, 78, PORTRAIT, 79])
+    assert others_among(_family(DASHBOARD, MAIN, PORTRAIT), windows) == 2
+
+
+def test_nothing_sits_among_a_family_stacked_together():
+    windows = StandInWindows(stacked=[STRANGER, DASHBOARD, MAIN, PORTRAIT, 79])
+    assert others_among(_family(DASHBOARD, MAIN, PORTRAIT), windows) == 0
+
+
+def test_a_hidden_or_minimized_window_between_them_is_not_counted():
+    windows = StandInWindows(stacked=[DASHBOARD, 77, 78, MAIN], hidden={77}, minimized={78})
+    assert others_among(_family(DASHBOARD, MAIN), windows) == 0
+
+
 def test_picking_a_window_puts_the_others_back_out_of_alt_tab():
     windows = StandInWindows()
     bring_forward_with(_family(DASHBOARD, BROWSER), windows, DASHBOARD)
@@ -152,6 +168,13 @@ class TestOnRealWindows:
         finally:
             destroy()
             destroy_other()
+
+    def test_a_window_never_shown_is_not_in_the_stack_of_shown_windows(self):
+        hwnd, destroy = _a_window_never_shown(ex_style=WS_EX_APPWINDOW)
+        try:
+            assert hwnd not in Win32Windows().shown_top_to_bottom()
+        finally:
+            destroy()
 
     def test_a_window_another_owns_reads_as_the_window_that_owns_it(self):
         owner, destroy_owner = _a_window_never_shown(ex_style=WS_EX_APPWINDOW)

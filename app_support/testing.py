@@ -159,6 +159,10 @@ class StandInWindows:
     def is_on_top(self, hwnd):
         return hwnd in self.on_top
 
+    def shown_top_to_bottom(self):
+        return [hwnd for hwnd in self.stacked
+                if hwnd not in self.hidden and hwnd not in self.minimized]
+
     def kept_out_of_alt_tab(self, hwnd):
         return hwnd in self.out_of_alt_tab
 
