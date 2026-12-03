@@ -169,3 +169,24 @@ def test_what_is_kept_for_an_item_is_its_record_in_its_own_stage_and_its_funscri
 
 def test_nothing_is_kept_for_a_file_outside_the_library():
     assert library_layout.kept_for(Path("D:/downloads/video one.mp4")) == (None, None, None)
+
+
+def test_the_copy_sent_for_enhancing_waits_at_the_item_s_own_place_in_the_inbox():
+    original = LIBRARY / "items/originals/videos/2D/portrait/AI/origenerator/example_workflow/video one.mp4"
+
+    assert library_layout.sent_copy_of(original) ==         LIBRARY / "items/inbox/videos/2D/unspecified_geometry/AI/origenerator/example_workflow/video one.mp4"
+    assert library_layout.sent_copy_of(LIBRARY / "elsewhere/video one.mp4") is None
+
+
+def test_the_items_tree_of_a_reorganized_library_is_none_until_the_library_is_reorganized():
+    assert [Filing(LIBRARY, reorganized=reorganized).reorganized_items for reorganized in (False, True)] ==         [None, LIBRARY / "items"]
+
+
+def test_each_category_has_a_name_the_apps_file_and_find_by():
+    named = {library_layout.ORIGENERATOR, library_layout.EXTERNAL_SITE, library_layout.TRAINING,
+             library_layout.POSES, library_layout.FULL, library_layout.CLIPS, library_layout.GENAUMACHER}
+    every = set(named)
+    folders = library_layout.every_folder(subcategories=dict.fromkeys(every, ("one",)),
+                                          projections=("equirect_360",), flicks="flicks")
+
+    assert {folder.parts[6] for folder in folders} == named

@@ -16,13 +16,17 @@ IMAGES, VIDEOS = "images", "videos"
 FLAT, VR = "2D", "VR"
 UNSPECIFIED_GEOMETRY = "unspecified_geometry"
 AI, NON_AI = "AI", "non_AI"
-NEVER_ENHANCED = frozenset({"poses", "training"})
+ORIGENERATOR, EXTERNAL_SITE = "origenerator", "external_site"
+TRAINING, POSES = "training", "poses"
+FULL, CLIPS = "full", "clips"
+GENAUMACHER = "genaumacher"
+NEVER_ENHANCED = frozenset({POSES, TRAINING})
 
 _STAGES_WHAT_IS_ENHANCED_GOES_THROUGH = (INBOX, ORIGINALS, ENHANCED, TRASH)
 _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE = (NON_TRASH, TRASH)
 _STAGES = {ITEMS: _STAGES_WHAT_IS_ENHANCED_GOES_THROUGH, METADATA: _STAGES_WHAT_IS_ENHANCED_GOES_THROUGH,
            FUNSCRIPTS: _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE, AUDIO: _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE}
-_MADE_BY = ("origenerator", "external_site")
+_MADE_BY = (ORIGENERATOR, EXTERNAL_SITE)
 
 _ORIENTATIONS = ("portrait", "landscape")
 
@@ -60,6 +64,15 @@ def place_filed_at(file: PurePath) -> Place | None:
 
 def filed_again(item: Path, **layers: str) -> Path | None:
     return _filed(item, **layers)
+
+
+def sent_copy_of(original: Path) -> Path | None:
+    filed = place_filed_at(original)
+    return None if filed is None else _filed(original, **_layers_of(filed.in_the_inbox()))
+
+
+def _layers_of(place: Place) -> dict[str, str]:
+    return {layer.name: getattr(place, layer.name) for layer in fields(Place)}
 
 
 def kept_for(item: Path) -> tuple[Path | None, Path | None, Path | None]:
@@ -123,6 +136,10 @@ class Filing:
         return Path(self.library) / ITEMS if self.reorganized else self._trees_of_today / mirrored_tree.LIBRARY_DIR_NAME
 
     @property
+    def reorganized_items(self) -> Path | None:
+        return self.items if self.reorganized else None
+
+    @property
     def records(self) -> Path:
         return Path(self.library) / METADATA if self.reorganized else self._trees_of_today / METADATA
 
@@ -142,9 +159,9 @@ def every_folder(*, subcategories: Mapping[str, Iterable[str]], projections: Ite
     item_types = {ITEMS: (IMAGES, VIDEOS, flicks), METADATA: (IMAGES, VIDEOS, flicks),
                   FUNSCRIPTS: (VIDEOS,), AUDIO: (flicks,)}
     categories = {
-        (IMAGES, AI): _MADE_BY, (IMAGES, NON_AI): ("training", "poses"),
-        (VIDEOS, AI): _MADE_BY, (VIDEOS, NON_AI): ("full", "clips"),
-        (flicks, AI): _MADE_BY[:1], (flicks, NON_AI): ("genaumacher",),
+        (IMAGES, AI): _MADE_BY, (IMAGES, NON_AI): (TRAINING, POSES),
+        (VIDEOS, AI): _MADE_BY, (VIDEOS, NON_AI): (FULL, CLIPS),
+        (flicks, AI): _MADE_BY[:1], (flicks, NON_AI): (GENAUMACHER,),
     }
     for tree, stages in _STAGES.items():
         for stage, item_type, (presentation, measured) in product(stages, item_types[tree], geometries.items()):
