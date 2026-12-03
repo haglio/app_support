@@ -59,16 +59,13 @@ def place_filed_at(file: PurePath) -> Place | None:
 
 
 def filed_again(item: Path, **layers: str) -> Path | None:
+    return _filed(item, **layers)
+
+
+def kept_for(item: Path) -> tuple[Path | None, Path | None, Path | None]:
     found = _library_tree_and_place_of(item)
-    if found is None:
-        return None
-    library, tree, filed = found
-    return replace(filed, **layers).folder_in(library, tree) / Path(item).name
-
-
-def kept_for(item: Path) -> tuple[Path, Path, Path]:
-    library, _tree, _filed = _library_tree_and_place_of(item)
-    return (mirrored_tree.record_path(item, library / METADATA), funscript_of(item), sound_of(item))
+    record = None if found is None else mirrored_tree.record_path(item, found[0] / METADATA)
+    return (record, funscript_of(item), sound_of(item))
 
 
 def original_of(enhanced: Path) -> Path | None:
@@ -88,12 +85,19 @@ def _trashed_or_not(filed: Place) -> str:
 
 
 def _beside(item: Path, tree: str, stage_for: Callable[[Place], str], suffix: str) -> Path | None:
+    filed = place_filed_at(item)
+    if filed is None:
+        return None
+    return _filed(item, tree=tree, name=f"{strip_processing_suffixes(Path(item).stem)}{suffix}",
+                  stage=stage_for(filed))
+
+
+def _filed(item: Path, *, tree: str | None = None, name: str | None = None, **layers: str) -> Path | None:
     found = _library_tree_and_place_of(item)
     if found is None:
         return None
-    library, _tree, filed = found
-    name = f"{strip_processing_suffixes(Path(item).stem)}{suffix}"
-    return replace(filed, stage=stage_for(filed)).folder_in(library, tree) / name
+    library, own_tree, filed = found
+    return replace(filed, **layers).folder_in(library, tree or own_tree) / (name or Path(item).name)
 
 
 def _library_tree_and_place_of(file: PurePath) -> tuple[Path, str, Place] | None:
