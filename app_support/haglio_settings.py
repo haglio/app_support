@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from app_support import siblings
-from app_support.json_store import locked_update
 from app_support.written_file import ReadWhenChanged
 
 SETTINGS_ENV = "HAGLIO_SETTINGS"
@@ -112,6 +111,8 @@ class TheExampleIsNeverWritten(Exception):
 def say_the_library_is_reorganized() -> None:
     if _reads_the_example():
         raise TheExampleIsNeverWritten
+    from app_support.json_store import locked_update  # noqa: PLC0415
+
     locked_update(settings_file(), lambda settings: {**settings, _REORGANIZED: True})
 
 
