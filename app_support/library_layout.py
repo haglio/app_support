@@ -153,7 +153,7 @@ def every_folder(*, subcategories: Mapping[str, Iterable[str]], projections: Ite
                  flicks: str) -> Iterator[Path]:
     geometries = {FLAT: _ORIENTATIONS, VR: tuple(projections)}
     item_types = {ITEMS: (IMAGES, VIDEOS, flicks), METADATA: (IMAGES, VIDEOS, flicks),
-                  FUNSCRIPTS: (VIDEOS,), AUDIO: (flicks,)}
+                  FUNSCRIPTS: (VIDEOS,), AUDIO: (VIDEOS, flicks)}
     categories = {
         (IMAGES, AI): _MADE_BY, (IMAGES, NON_AI): (TRAINING, POSES),
         (VIDEOS, AI): _MADE_BY, (VIDEOS, NON_AI): (FULL, CLIPS),

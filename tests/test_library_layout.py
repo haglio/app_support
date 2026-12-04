@@ -57,6 +57,13 @@ def test_every_folder_is_made_whether_or_not_anything_is_in_it_yet():
             "audio/trash/flicks/VR/equirect_180_sbs/non_AI/genaumacher/other"} <= _every_folder()
 
 
+def test_a_videos_sound_has_a_folder_in_the_audio_tree_beside_the_flicks_folder():
+    home = "videos/2D/landscape/AI/origenerator/a_workflow"
+
+    assert {f"audio/non_trash/{home}", f"audio/trash/{home}"} <= _every_folder()
+    assert library_layout.sound_of(LIBRARY / "items/originals" / home / "video one.mp4") ==         LIBRARY / "audio/non_trash" / home / "video one.mp3"
+
+
 def test_the_only_geometry_folder_the_inbox_is_given_is_the_unmeasured_one():
     assert {_layer(folder, "geometry") for folder in _every_folder() if _layer(folder, "stage") == "inbox"} == \
         {"unspecified_geometry"}

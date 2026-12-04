@@ -3,7 +3,9 @@ from __future__ import annotations
 import copy
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from app_support import siblings
@@ -108,12 +110,13 @@ class TheExampleIsNeverWritten(Exception):
     pass
 
 
-def say_the_library_is_reorganized() -> None:
+def say_the_library_is_reorganized(folders_the_move_took_elsewhere: Mapping[str, str] = MappingProxyType({})) -> None:
     if _reads_the_example():
         raise TheExampleIsNeverWritten
     from app_support.json_store import locked_update  # noqa: PLC0415
 
-    locked_update(settings_file(), lambda settings: {**settings, _REORGANIZED: True})
+    locked_update(settings_file(),
+                  lambda settings: {**settings, **folders_the_move_took_elsewhere, _REORGANIZED: True})
 
 
 def the_library_if_reorganized() -> Path | None:
