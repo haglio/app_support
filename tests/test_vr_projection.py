@@ -40,3 +40,15 @@ def test_the_flat_projection_is_no_vr_videos():
 def test_a_projection_is_its_name_wherever_a_folder_or_a_record_spells_it():
     assert Projection.EQUIRECT_360 == "equirect_360"
     assert f"{Projection.MKX200_SBS}" == "mkx200_sbs"
+
+
+def test_a_vr_video_is_filed_under_the_projection_its_record_says_he_chose_whatever_its_name_suggests():
+    record = {"vr": {"projection": "fisheye_190_sbs"}}
+
+    assert vr_projection.filed_under("video one_180_lr.mp4", record) == Projection.FISHEYE_190_SBS
+
+
+@pytest.mark.parametrize("record", [{}, {"vr": {}}, {"vr": "not a block"}, {"vr": {"projection": "flat"}},
+                                    {"vr": {"projection": "no projection there is"}}])
+def test_a_vr_video_whose_record_names_no_vr_projection_is_filed_under_the_one_its_name_suggests(record):
+    assert vr_projection.filed_under("video one_360.mp4", record) == Projection.EQUIRECT_360
