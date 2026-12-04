@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app_support import library_plays
+from app_support import library_layout, library_plays
 
 ITEMS = Path("L:/library/items")
 NO_MODEL_MADE = "videos/2D/landscape/non_AI/full/other"
@@ -47,3 +47,8 @@ def test_a_video_kept_outside_the_reorganized_library_plays():
     found = [Path("L:/library/videos/videos/2D/AI/portrait/a_site/video one.mp4")]
 
     assert library_plays.played(found) == found
+
+
+def test_only_a_2d_video_a_model_made_does_not_play_as_it_was_made():
+    assert [library_plays.plays_as_it_was_made(library_layout.place_filed_at(ITEMS / "originals" / place / "one.mp4"))
+            for place in (NO_MODEL_MADE, IN_VR, A_MODEL_MADE)] == [True, True, False]
