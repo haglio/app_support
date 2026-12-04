@@ -164,3 +164,25 @@ def test_a_library_not_yet_reorganized_is_no_reorganized_library(tmp_path, monke
         tmp_path / "settings.json", {"library_root": str(tmp_path / "library")})))
 
     assert haglio_settings.the_library_if_reorganized() is None
+
+
+def test_saying_the_library_is_reorganized_is_read_by_every_app_and_keeps_every_other_setting(tmp_path, monkeypatch):
+    settings = _settings(tmp_path / "settings.json", {"library_root": str(tmp_path / "library"), "microphone": "A mic"})
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+    assert not haglio_settings.library_is_reorganized()
+
+    haglio_settings.say_the_library_is_reorganized()
+
+    assert haglio_settings.library_is_reorganized()
+    assert json.loads(settings.read_text(encoding="utf-8")) == {
+        "library_root": str(tmp_path / "library"), "microphone": "A mic", "library_reorganized": True}
+
+
+def test_the_example_settings_are_never_written_as_reorganized(tmp_path, monkeypatch):
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, haglio_settings.THE_EXAMPLE)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(haglio_settings.TheExampleIsNeverWritten):
+        haglio_settings.say_the_library_is_reorganized()
+
+    assert list(tmp_path.iterdir()) == []
