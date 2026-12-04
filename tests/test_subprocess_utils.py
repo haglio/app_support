@@ -76,7 +76,6 @@ def test_a_flag_the_caller_adds_rides_with_the_hiding_one():
     assert result["startupinfo"].wShowWindow == subprocess.SW_HIDE
 
 
-@_windows_half
 def test_another_app_is_started_on_its_own_installs_rather_than_on_this_ones_python_path(monkeypatch):
     monkeypatch.setenv("PYTHONPATH", "an older shared checkout")
     monkeypatch.setenv("EXAMPLE_SETTING", "kept")
@@ -87,6 +86,7 @@ def test_another_app_is_started_on_its_own_installs_rather_than_on_this_ones_pyt
     assert environment["EXAMPLE_SETTING"] == "kept"
 
 
+@_windows_half
 def test_a_child_out_of_time_ends_with_everything_it_started_rather_than_waiting_on_them():
     launcher = ALauncherAndItsChild()
 
