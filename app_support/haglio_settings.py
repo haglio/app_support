@@ -97,6 +97,10 @@ def library_is_reorganized() -> bool:
     return bool(_as_read(settings_file()).get("library_reorganized"))
 
 
+def the_library_if_reorganized() -> Path | None:
+    return Path(value("library_root")) if library_is_reorganized() else None
+
+
 def the_computers_library() -> Path | None:
     own = the_computers_own_file()
     settings = _read_if_there(own)
