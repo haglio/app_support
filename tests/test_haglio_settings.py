@@ -178,6 +178,19 @@ def test_saying_the_library_is_reorganized_is_read_by_every_app_and_keeps_every_
         "library_root": str(tmp_path / "library"), "microphone": "A mic", "library_reorganized": True}
 
 
+def test_saying_the_library_is_reorganized_also_says_where_a_folder_the_move_took_elsewhere_now_is(
+        tmp_path, monkeypatch):
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"ambient_audio_dir": "videos/made-up/clips", "microphone": "A mic"}),
+                        encoding="utf-8")
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+
+    haglio_settings.say_the_library_is_reorganized({"ambient_audio_dir": "app_data/made-up/clips"})
+
+    assert json.loads(settings.read_text(encoding="utf-8")) == {
+        "ambient_audio_dir": "app_data/made-up/clips", "microphone": "A mic", "library_reorganized": True}
+
+
 def test_the_example_settings_are_never_written_as_reorganized(tmp_path, monkeypatch):
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, haglio_settings.THE_EXAMPLE)
     monkeypatch.chdir(tmp_path)
