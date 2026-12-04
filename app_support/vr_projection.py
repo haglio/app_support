@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import StrEnum
 
 
@@ -45,3 +46,16 @@ def named_in(file_name: str) -> Projection | None:
 
 def of_a_vr_video(file_name: str) -> Projection:
     return named_in(file_name) or Projection.EQUIRECT_180_SBS
+
+
+RECORDED_UNDER, CHOSEN = "vr", "projection"
+
+
+def chosen_in(record: Mapping) -> Projection | None:
+    kept = record.get(RECORDED_UNDER)
+    chosen = kept.get(CHOSEN) if isinstance(kept, Mapping) else None
+    return Projection(chosen) if chosen in OF_VR_VIDEOS else None
+
+
+def filed_under(file_name: str, record: Mapping) -> Projection:
+    return chosen_in(record) or of_a_vr_video(file_name)
