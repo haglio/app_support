@@ -150,3 +150,17 @@ def test_a_test_run_is_pointed_at_its_settings_by_a_file_in_its_own_folder(tmp_p
     written = Path(environ[haglio_settings.SETTINGS_ENV])
     assert written.parent == tmp_path
     assert json.loads(written.read_text(encoding="utf-8")) == haglio_settings.example_inside(tmp_path)
+
+
+def test_a_reorganized_library_is_the_settings_library_root(tmp_path, monkeypatch):
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(_settings(
+        tmp_path / "settings.json", {"library_root": str(tmp_path / "library"), "library_reorganized": True})))
+
+    assert haglio_settings.the_library_if_reorganized() == tmp_path / "library"
+
+
+def test_a_library_not_yet_reorganized_is_no_reorganized_library(tmp_path, monkeypatch):
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(_settings(
+        tmp_path / "settings.json", {"library_root": str(tmp_path / "library")})))
+
+    assert haglio_settings.the_library_if_reorganized() is None
