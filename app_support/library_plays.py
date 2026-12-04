@@ -18,14 +18,14 @@ def played[Found: (str, Path)](found: Iterable[Found]) -> list[Found]:
                 for item, place in filed if _is_enhanced(place)}
     return [item for item, place in filed
             if place is None or _is_enhanced(place)
-            or (_plays_as_it_was_made(place) and _as_windows_reads(Path(item)) not in enhanced)]
+            or (plays_as_it_was_made(place) and _as_windows_reads(Path(item)) not in enhanced)]
 
 
 def _is_enhanced(place: library_layout.Place | None) -> bool:
     return place is not None and place.stage == library_layout.ENHANCED
 
 
-def _plays_as_it_was_made(place: library_layout.Place) -> bool:
+def plays_as_it_was_made(place: library_layout.Place) -> bool:
     return not place.made_by_a_model or place.presentation == library_layout.VR
 
 
