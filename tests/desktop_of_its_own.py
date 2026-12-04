@@ -16,6 +16,7 @@ class DesktopOfItsOwn:
     _TERMINATE, _SYNCHRONIZE = 0x0001, 0x00100000
     _USE_SHOW_WINDOW, _HIDE, _CLICK = 0x1, 0x0, 0x00F5
     _GET_ICON, _BIG_ICON = 0x007F, 1
+    _WINDOWS_OWN_INPUT_INDICATOR = ("UAC_InputIndicatorOverlayWnd", "UAC Input Indicator")
 
     def __init__(self):
         class StartupInfo(ctypes.Structure):
@@ -81,19 +82,16 @@ class DesktopOfItsOwn:
         return self._kernel32.WaitForSingleObject(started.hProcess, int(seconds * 1000)) == 0
 
     def shows_a_window_over_every_other(self) -> bool | None:
-        each_window = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-        self._user32.EnumDesktopWindows.argtypes = [wintypes.HANDLE, each_window, wintypes.LPARAM]
         self._user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
-        self._user32.IsWindowVisible.argtypes = [wintypes.HWND]
-        found = []
+        shown = [window for window in self._visible_windows()
+                 if self._class(window) not in self._WINDOWS_OWN_INPUT_INDICATOR]
+        return bool(self._user32.GetWindowLongW(shown[0], self._EXTENDED_STYLE) & self._TOPMOST) if shown else None
 
-        def look(window, _unused):
-            if self._user32.IsWindowVisible(window):
-                found.append(bool(self._user32.GetWindowLongW(window, self._EXTENDED_STYLE) & self._TOPMOST))
-            return True
-
-        self._user32.EnumDesktopWindows(self._handle, each_window(look), 0)
-        return found[0] if found else None
+    def _class(self, window: int) -> str:
+        self._user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        named = ctypes.create_unicode_buffer(256)
+        self._user32.GetClassNameW(window, named, len(named))
+        return named.value
 
     def _visible_windows(self) -> list[int]:
         each_window = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
