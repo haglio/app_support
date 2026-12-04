@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import textwrap
@@ -14,6 +13,7 @@ from app_support.launch_smoke import (
     assert_the_walk_reached,
     launch_imports,
 )
+from app_support.subprocess_utils import on_its_own_installs
 
 
 def _write(path: Path, text: str) -> Path:
@@ -125,10 +125,9 @@ class TestAgainstARealInterpreter:
 
     def _run_the_launchs_way_without_pytests_path(self, root: Path):
         def run(statements: list[str]) -> subprocess.CompletedProcess:
-            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
             return subprocess.run(
                 [sys.executable, "-c", "\n".join(statements)],
-                cwd=root, env=env, capture_output=True, text=True, check=False,
+                cwd=root, env=on_its_own_installs(), capture_output=True, text=True, check=False,
             )
         return run
 
