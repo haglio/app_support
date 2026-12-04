@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from app_support import siblings
+from app_support.json_store import locked_update
 from app_support.written_file import ReadWhenChanged
 
 SETTINGS_ENV = "HAGLIO_SETTINGS"
@@ -48,8 +49,12 @@ def settings_file() -> Path:
 _readers: dict[Path, ReadWhenChanged[dict[str, Any]]] = {}
 
 
+def _reads_the_example() -> bool:
+    return os.environ.get(SETTINGS_ENV) == THE_EXAMPLE
+
+
 def _as_read(path: Path) -> dict[str, Any]:
-    if os.environ.get(SETTINGS_ENV) == THE_EXAMPLE:
+    if _reads_the_example():
         return EXAMPLE
     reader = _readers.get(path) or _readers.setdefault(path, ReadWhenChanged(path, _read_or_the_example))
     read = reader.latest()
@@ -93,8 +98,21 @@ def value(*keys: str) -> Any:
     return _looked_up(_as_read(settings_file()), keys, settings_file())
 
 
+_REORGANIZED = "library_reorganized"
+
+
 def library_is_reorganized() -> bool:
-    return bool(_as_read(settings_file()).get("library_reorganized"))
+    return bool(_as_read(settings_file()).get(_REORGANIZED))
+
+
+class TheExampleIsNeverWritten(Exception):
+    pass
+
+
+def say_the_library_is_reorganized() -> None:
+    if _reads_the_example():
+        raise TheExampleIsNeverWritten
+    locked_update(settings_file(), lambda settings: {**settings, _REORGANIZED: True})
 
 
 def the_library_if_reorganized() -> Path | None:
