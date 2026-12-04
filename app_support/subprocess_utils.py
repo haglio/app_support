@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import subprocess
 import sys
 from collections.abc import Callable, Iterator, Sequence
@@ -24,6 +25,10 @@ def hidden_subprocess_kwargs(*, creationflags: int = 0) -> dict[str, Any]:
     startupinfo.wShowWindow = subprocess.SW_HIDE
     return {"creationflags": subprocess.CREATE_NO_WINDOW | creationflags,
             "startupinfo": startupinfo}
+
+
+def on_its_own_installs() -> dict[str, str]:
+    return {name: value for name, value in os.environ.items() if name.upper() != "PYTHONPATH"}
 
 
 def run_process_tree(arguments: Sequence[str], *, timeout: float | None,

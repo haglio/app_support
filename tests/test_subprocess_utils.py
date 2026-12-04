@@ -24,6 +24,7 @@ from process_trees import (
 from app_support import processes, win32
 from app_support.subprocess_utils import (
     hidden_subprocess_kwargs,
+    on_its_own_installs,
     run_process_tree,
     tie_to_this_process,
 )
@@ -76,6 +77,16 @@ def test_a_flag_the_caller_adds_rides_with_the_hiding_one():
 
 
 @_windows_half
+def test_another_app_is_started_on_its_own_installs_rather_than_on_this_ones_python_path(monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", "an older shared checkout")
+    monkeypatch.setenv("EXAMPLE_SETTING", "kept")
+
+    environment = on_its_own_installs()
+
+    assert "PYTHONPATH" not in {name.upper() for name in environment}
+    assert environment["EXAMPLE_SETTING"] == "kept"
+
+
 def test_a_child_out_of_time_ends_with_everything_it_started_rather_than_waiting_on_them():
     launcher = ALauncherAndItsChild()
 

@@ -31,7 +31,11 @@ from app_support.production_update import (
     is_ancestor,
 )
 from app_support.siblings import primary_checkout_of
-from app_support.subprocess_utils import hidden_subprocess_kwargs, run_process_tree
+from app_support.subprocess_utils import (
+    hidden_subprocess_kwargs,
+    on_its_own_installs,
+    run_process_tree,
+)
 
 CHECKS_TIMEOUT_S = 10 * 60.0
 NOTHING_ASKED_FOR = "0" * 40
@@ -380,7 +384,7 @@ def _a_test_the_suite_runs(path: PurePosixPath, roots: list[str] | None, passed_
 
 
 def _environment_with(pythonpath: Sequence[Path]) -> dict[str, str]:
-    environment = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    environment = on_its_own_installs()
     if pythonpath:
         environment["PYTHONPATH"] = os.pathsep.join(str(entry) for entry in pythonpath)
     return environment
