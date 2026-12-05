@@ -201,7 +201,7 @@ class TestTheFilesOnDisk:
         launcher.write(checkout)
         rendered = checkout / "launch_example.vbs"
         said = rendered.read_text(encoding="ascii")
-        copy_starts = said.index("  ElseIf Not ShownWithCopy(message) Then\n")
+        copy_starts = said.index("  ElseIf Not ShownWithCopy(message, workOnThis) Then\n")
         copy_ends = said.index("End Function\n", copy_starts) + len("End Function\n")
         windows_own_box = "  Else\n    MsgBox message, vbCritical, app\n  End If\nEnd Sub\n"
         rendered.write_text(said[:copy_starts] + windows_own_box + said[copy_ends:], encoding="ascii")
@@ -942,7 +942,7 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = New RehearsalShell
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 app = "Example"
-ShownWithCopy "The scene file could not be read."
+ShownWithCopy "The scene file could not be read.", True
 WScript.Quit 0
 
 {shell_class}"""), encoding="utf-8")
@@ -987,6 +987,41 @@ def test_a_launchers_error_window_offers_work_on_this_in_its_checkout(tmp_path: 
 
     assert told[copyable_alert.WORK_ON_THIS_LINK] == copyable_alert.link_filled_in_by_the_window("Example")
     assert told[copyable_alert.WORK_ON_THIS_FOLDER] == str(checkout)
+
+
+def _shown_in_its_error_window(script: Path) -> Path:
+    text = script.read_text(encoding="utf-8")
+    on_the_command_line = 'OnTheCommandLine = LCase(fso.GetFileName(WScript.FullName)) = "cscript.exe"'
+    assert text.count(on_the_command_line) == 1
+    script.write_text(text.replace(on_the_command_line, "OnTheCommandLine = False"), encoding="utf-8")
+    return script
+
+
+def _work_on_this_offered(run: ScriptHostRun) -> str:
+    offered = f"rehearsal: environment {copyable_alert.WORK_ON_THIS_LINK}="
+    return next(line.removeprefix(offered) for line in run.output.splitlines()
+                if line.startswith(offered))
+
+
+@windows_only
+def test_a_launch_that_dies_offers_work_on_this_beside_its_log(tmp_path: Path):
+    checkout = _checkout(tmp_path, NOTED)
+    _venv(checkout, "python.exe")
+
+    run = _rehearse(_shown_in_its_error_window(_rendered(checkout)), child=CHILD_DIES)
+
+    assert _work_on_this_offered(run) == copyable_alert.link_filled_in_by_the_window("Example")
+
+
+@windows_only
+def test_a_note_the_app_left_to_say_what_to_do_offers_no_work_on_this(tmp_path: Path):
+    checkout = _checkout(tmp_path, NOTED)
+    _venv(checkout, "python.exe")
+
+    run = _rehearse(_shown_in_its_error_window(_rendered(checkout)), child=CHILD_DIES_LEAVING_A_NOTE)
+
+    assert "This copy is 12 commits older than the Example you run." in run.output
+    assert _work_on_this_offered(run) == ""
 
 
 @windows_only
