@@ -7,10 +7,17 @@ import sys
 import threading
 from pathlib import Path
 
+_A_LINE_IN_A_LOG_FILE = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def kept_in_a_file(log_file: Path) -> logging.handlers.RotatingFileHandler:
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    kept = logging.handlers.RotatingFileHandler(log_file, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    kept.setFormatter(logging.Formatter(_A_LINE_IN_A_LOG_FILE))
+    return kept
+
 
 def configure_logging(name: str, log_file: Path, *, console: bool = False) -> logging.Logger:
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-
     logger = logging.getLogger(name)
     logger.setLevel(logging.INFO)
     logger.propagate = False
@@ -19,20 +26,11 @@ def configure_logging(name: str, log_file: Path, *, console: bool = False) -> lo
         handler = logger.handlers.pop()
         handler.close()
 
-    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-
-    file_handler = logging.handlers.RotatingFileHandler(
-        log_file,
-        maxBytes=1_000_000,
-        backupCount=3,
-        encoding="utf-8",
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
+    logger.addHandler(kept_in_a_file(log_file))
 
     if console:
         console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(formatter)
+        console_handler.setFormatter(logging.Formatter(_A_LINE_IN_A_LOG_FILE))
         logger.addHandler(console_handler)
 
     return logger

@@ -11,6 +11,7 @@ from app_support.logging_utils import (
     configure_logging,
     enable_faulthandler,
     install_exception_logging,
+    kept_in_a_file,
 )
 
 
@@ -174,3 +175,17 @@ class TestEnableFaulthandler:
             handle.close()
 
         assert log_file.read_text(encoding="utf-8") == "earlier crash\nlater\n"
+
+
+class TestKeptInAFile:
+    def test_writes_what_it_is_handed_to_a_file_that_stops_growing_in_a_folder_it_makes(self, tmp_path):
+        log_file = tmp_path / "made" / "kept.log"
+        kept = kept_in_a_file(log_file)
+        try:
+            kept.handle(logging.makeLogRecord({"name": "made.up", "levelname": "WARNING", "msg": "a made-up line"}))
+            kept.flush()
+
+            assert "WARNING made.up: a made-up line" in log_file.read_text(encoding="utf-8")
+            assert (kept.maxBytes, kept.backupCount) == (1_000_000, 3)
+        finally:
+            kept.close()
