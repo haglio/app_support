@@ -3,20 +3,20 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from app_support.black_margins import Picture
+from app_support.black_margins import ShownPart
 from app_support.measured_margins import MeasuredMargins, measured_margins_in
 
-PILLARBOXED = Picture(1440, 1080, 240, 0)
+PILLARBOXED = ShownPart(1440, 1080, 240, 0)
 
 
 class _Measures:
-    def __init__(self, picture: Picture | None = PILLARBOXED) -> None:
-        self.picture = picture
+    def __init__(self, shown: ShownPart | None = PILLARBOXED) -> None:
+        self.shown = shown
         self.measured: list[Path] = []
 
-    def __call__(self, video: Path) -> Picture | None:
+    def __call__(self, video: Path) -> ShownPart | None:
         self.measured.append(video)
-        return self.picture
+        return self.shown
 
 
 def _video(tmp_path: Path, name: str = "scene.mp4", size: int = 10) -> Path:
