@@ -81,7 +81,7 @@ class TestStamp:
         assert stamped.tzinfo is not None
         assert abs((stamped - datetime.now(UTC)).total_seconds()) < 60
 
-    def test_the_same_keys_however_little_is_known_so_an_old_file_needs_no_shape_worked_out(self, tmp_path: Path):
+    def test_the_same_keys_however_little_is_known_so_an_old_file_needs_no_layout_worked_out(self, tmp_path: Path):
         known = provenance.stamp("origenerator", anchor=tmp_path / "app.py",
                                  method="wan22_i2v", method_version="v007")
         unknown = provenance.stamp("someapp", anchor=tmp_path / "app.py")

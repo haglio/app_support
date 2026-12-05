@@ -74,11 +74,11 @@ def _even_for_ffmpegs_crop(left: int, upper: int, right: int, lower: int,
 
 
 def picture_of(video: Path) -> Picture | None:
-    shape, seconds = video_probe.geometry(video), video_probe.duration_seconds(video)
-    if shape is None or seconds is None or shape.rotation % 360:
+    geometry, seconds = video_probe.geometry(video), video_probe.duration_seconds(video)
+    if geometry is None or seconds is None or geometry.rotation % 360:
         return None
-    return picture_inside([_measure(video, seconds * point, shape.width, shape.height) for point in PROBE_POINTS],
-                          shape.width, shape.height)
+    return picture_inside([_measure(video, seconds * point, geometry.width, geometry.height) for point in PROBE_POINTS],
+                          geometry.width, geometry.height)
 
 
 def _measure(video: Path, at: float, width: int, height: int) -> Corners | None:

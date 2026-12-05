@@ -44,3 +44,4 @@ virtual  # app_support/loading_screen.py Screens, read by fun_time/overlay_windo
 KEEP_OUT_OF_ALT_TAB_EVERY_S  # app_support/window_family.py, read by fun_time and origenerator's windows_together
 
 # --- accepted only until every caller has stopped passing it ---
+the_shape_shown_in  # app_support/origenerator_handoff.py, origenerator's tests/test_fun_time_watch.py, until it says the_orientation_shown_in

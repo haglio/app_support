@@ -16,11 +16,11 @@ TAKEOVER = "fun_time_takeover.json"
 SESSION = "fun_time_session.txt"
 
 STILL_STARTING = "starting"
-SHAPES = ("portrait", "landscape", "both")
+ORIENTATIONS_AND_BOTH = ("portrait", "landscape", "both")
 
 _A_PROCESS = r"(\d+) (\d+)"
 _AN_OFFER = re.compile(rf"{_A_PROCESS}(?: ({STILL_STARTING}))?")
-_A_MARK = re.compile(rf"{_A_PROCESS}(?: ({'|'.join(SHAPES)}))?")
+_A_MARK = re.compile(rf"{_A_PROCESS}(?: ({'|'.join(ORIENTATIONS_AND_BOTH)}))?")
 _A_CLAIM = re.compile(_A_PROCESS)
 _PID, _ARGS = "pid", "args"
 
@@ -76,15 +76,18 @@ def the_offer_in(place: Path) -> Offer | None:
     return Offer(process, starting=offer[3] is not None) if process.is_running() else None
 
 
-def slideshow_mark_of(process: Process, shape: str) -> str:
-    return f"{process} {shape}"
+def slideshow_mark_of(process: Process, orientation: str) -> str:
+    return f"{process} {orientation}"
 
 
-def the_shape_shown_in(place: Path, *, by: Process) -> str | None:
+def the_orientation_shown_in(place: Path, *, by: Process) -> str | None:
     mark = _read(place / SHOWING, _A_MARK)
     if mark is None or _process_of(mark) != by:
         return None
     return mark[3] or "both"
+
+
+the_shape_shown_in = the_orientation_shown_in
 
 
 def withdraw_the_offer(*places: Path) -> None:

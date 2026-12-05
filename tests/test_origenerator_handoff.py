@@ -102,33 +102,33 @@ class TestTheOffer:
 
 
 class TestTheSlideshowMark:
-    @pytest.mark.parametrize("shape", ["portrait", "landscape", "both"])
-    def test_the_shape_an_open_copy_marks_is_the_shape_read(self, tmp_path: Path, shape: str):
-        _write(tmp_path, handoff.SHOWING, handoff.slideshow_mark_of(handoff.this_process(), shape))
+    @pytest.mark.parametrize("orientation", ["portrait", "landscape", "both"])
+    def test_the_orientation_an_open_copy_marks_is_the_orientation_read(self, tmp_path: Path, orientation: str):
+        _write(tmp_path, handoff.SHOWING, handoff.slideshow_mark_of(handoff.this_process(), orientation))
 
-        assert handoff.the_shape_shown_in(tmp_path, by=handoff.this_process()) == shape
+        assert handoff.the_orientation_shown_in(tmp_path, by=handoff.this_process()) == orientation
 
-    def test_a_mark_names_the_process_beside_its_shape(self):
+    def test_a_mark_names_the_process_beside_its_orientation(self):
         assert handoff.slideshow_mark_of(handoff.this_process(), "portrait") == f"{_this_process()} portrait"
 
-    def test_a_mark_from_before_marks_named_a_shape_could_be_showing_either(self, tmp_path: Path):
+    def test_a_mark_from_before_marks_named_an_orientation_could_be_showing_either(self, tmp_path: Path):
         _write(tmp_path, handoff.SHOWING, _this_process())
 
-        assert handoff.the_shape_shown_in(tmp_path, by=handoff.this_process()) == "both"
+        assert handoff.the_orientation_shown_in(tmp_path, by=handoff.this_process()) == "both"
 
     @pytest.mark.parametrize("mark", ["", "1234 5678", "1234 5678 portrait", "garbled"])
     def test_a_mark_naming_another_process_is_no_slideshow(self, tmp_path: Path, mark: str):
         _write(tmp_path, handoff.SHOWING, mark)
 
-        assert handoff.the_shape_shown_in(tmp_path, by=handoff.this_process()) is None
+        assert handoff.the_orientation_shown_in(tmp_path, by=handoff.this_process()) is None
 
-    def test_a_mark_naming_a_shape_this_release_does_not_know_is_no_slideshow(self, tmp_path: Path):
+    def test_a_mark_naming_an_orientation_this_release_does_not_know_is_no_slideshow(self, tmp_path: Path):
         _write(tmp_path, handoff.SHOWING, f"{_this_process()} sideways")
 
-        assert handoff.the_shape_shown_in(tmp_path, by=handoff.this_process()) is None
+        assert handoff.the_orientation_shown_in(tmp_path, by=handoff.this_process()) is None
 
     def test_no_mark_is_no_slideshow(self, tmp_path: Path):
-        assert handoff.the_shape_shown_in(tmp_path, by=handoff.this_process()) is None
+        assert handoff.the_orientation_shown_in(tmp_path, by=handoff.this_process()) is None
 
 
 class TestTheTakeover:
@@ -213,7 +213,7 @@ class TestALineBeingReplaced:
         (handoff.OFFER, _this_process(),
          lambda place: handoff.the_offer_in(place) == handoff.Offer(handoff.this_process(), starting=False)),
         (handoff.SHOWING, f"{_this_process()} portrait",
-         lambda place: handoff.the_shape_shown_in(place, by=handoff.this_process()) == "portrait"),
+         lambda place: handoff.the_orientation_shown_in(place, by=handoff.this_process()) == "portrait"),
         (handoff.SESSION, _this_process(),
          lambda place: handoff.the_osr2_claim_in(place / handoff.SESSION) == handoff.this_process()),
     ], ids=["offer", "slideshow mark", "claim"])
