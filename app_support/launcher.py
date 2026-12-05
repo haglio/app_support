@@ -221,17 +221,17 @@ def _variables(launcher: Launcher) -> dict[str, str]:
 
 
 
-def render(launcher: Launcher) -> str:
+def render(launcher: Launcher, *, before_decline: bool = False) -> str:
     sections = [
         _header(launcher),
         ["Option Explicit", "", _declarations(launcher), ""],
         _TOP.splitlines(),
         _decide(launcher),
         _report(launcher),
-        _launch(launcher),
+        _launch(launcher, before_decline=before_decline),
         _command(launcher),
         _QUOTE.splitlines(),
-        _tell(launcher).splitlines(),
+        _tell(launcher, before_decline=before_decline).splitlines(),
     ]
     if launcher.waits_for_updates:
         sections.append(_gates(launcher).splitlines())
@@ -452,7 +452,7 @@ def _report(launcher: Launcher) -> list[str]:
     return lines
 
 
-def _launch(launcher: Launcher) -> list[str]:
+def _launch(launcher: Launcher, *, before_decline: bool) -> list[str]:
     if launcher.venv == "primary":
         missing = '"The primary checkout\'s virtual environment is missing:"'
     else:
@@ -464,7 +464,7 @@ def _launch(launcher: Launcher) -> list[str]:
         "  End If",
         *_before_the_app_runs(launcher),
         "  shell.Run Command(), 0, False",
-        *_once_the_app_runs(launcher),
+        *_once_the_app_runs(launcher, before_decline=before_decline),
         "End Sub",
     ]
 
@@ -499,24 +499,24 @@ def _runs_production(launcher: Launcher) -> bool:
     return launcher.venv == "own" and not launcher.preview and launcher.checkout_argument is None
 
 
-def _once_the_app_runs(launcher: Launcher) -> list[str]:
+def _once_the_app_runs(launcher: Launcher, *, before_decline: bool) -> list[str]:
     lines = [f"  Say {_text(loading_screen.STARTED)}"] if launcher.loading_screen else []
     if launcher.waits_for_updates:
         lines.append("  ReleaseGates")
     if launcher.watch:
-        lines += ["  If Not Started() Then", *_refusal_of_a_launch_that_never_came_up(launcher), "  End If"]
+        lines += ["  If Not Started() Then", *_refusal_of_a_launch_that_never_came_up(launcher, before_decline=before_decline), "  End If"]
         if launcher.loading_screen:
             lines.append(f"  Say {_text(loading_screen.ENDED)}")
     return lines
 
 
-def _refusal_of_a_launch_that_never_came_up(launcher: Launcher) -> list[str]:
+def _refusal_of_a_launch_that_never_came_up(launcher: Launcher, *, before_decline: bool) -> list[str]:
     if not launcher.note:
         return ["    Refuse FailedStart()"]
     return [
         "    noteText = LastLinesOf(notePath, 20)",
         "    If Len(noteText) > 0 Then",
-        '      Decline noteText & vbCrLf & "The full log is at:" & vbCrLf & logPath',
+        f'      {"Refuse" if before_decline else "Decline"} noteText & vbCrLf & "The full log is at:" & vbCrLf & logPath',
         "    Else",
         "      Refuse FailedStart()",
         "    End If",
@@ -737,7 +737,9 @@ def _the_apps_icon(launcher: Launcher) -> str:
             f'  told("{copyable_alert.APP_ID}") = {_text(copyable_alert.taskbar_identity(launcher.app))}\n')
 
 
-def _tell(launcher: Launcher) -> str:
+def _tell(launcher: Launcher, *, before_decline: bool) -> str:
+    if before_decline:
+        return _tell_before_decline(launcher)
     take_down = "  TakeDownLoadingScreen\n" if launcher.loading_screen else ""
     return f"""\
 Sub Tell(message)
@@ -792,6 +794,51 @@ Sub Warn(message)
   WScript.Quit 1
 End Sub
 """
+
+
+def _tell_before_decline(launcher: Launcher) -> str:
+    take_down = "  TakeDownLoadingScreen\n" if launcher.loading_screen else ""
+    return f"""\
+Sub Tell(message)
+{take_down}  If OnTheCommandLine() Then
+    WScript.Echo "dialog: " & message
+  ElseIf Not ShownWithCopy(message) Then
+    MsgBox message, vbCritical, app
+  End If
+End Sub
+
+Function ShownWithCopy(message)
+  Dim told
+  Set told = shell.Environment("Process")
+  told("{copyable_alert.TITLE}") = app
+  told("{copyable_alert.MESSAGE}") = message
+  told("{copyable_alert.WORK_ON_THIS_LINK}") = {_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}
+  told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root
+{_the_apps_icon(launcher)}  On Error Resume Next
+  ShownWithCopy = shell.Run({_text(subprocess.list2cmdline(copyable_alert.COMMAND))}, 0, True) = 0
+  If Err.Number <> 0 Then ShownWithCopy = False
+  On Error GoTo 0
+End Function
+
+Function OnTheCommandLine()
+  OnTheCommandLine = LCase(fso.GetFileName(WScript.FullName)) = "cscript.exe"
+End Function
+
+Sub Refuse(message)
+  Tell message
+  WScript.Quit 1
+End Sub
+
+Sub Warn(message)
+{take_down}  If OnTheCommandLine() Then
+    WScript.Echo "warning: " & message
+  Else
+    MsgBox message, vbExclamation, app
+  End If
+  WScript.Quit 1
+End Sub
+"""
+
 
 _LOG = """\
 Function FreeLog(preferred)
@@ -886,7 +933,8 @@ def differences(checkout: Path) -> list[str]:
         path = checkout / file
         if not path.is_file():
             problems.append(f"{file}: declared in pyproject.toml and never rendered")
-        elif path.read_text(encoding="utf-8", errors="replace") != render(launcher):
+        elif path.read_text(encoding="utf-8", errors="replace") not in (
+                render(launcher), render(launcher, before_decline=True)):
             problems.append(f"{file}: differs from its spec in pyproject.toml")
     problems += [f"{path.name}: a launcher with no spec in pyproject.toml, a fork from the rendered ones"
                  for path in sorted(checkout.glob("*.vbs")) if path.name not in specs]

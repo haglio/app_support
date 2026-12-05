@@ -196,6 +196,19 @@ class TestTheFilesOnDisk:
         assert launcher.differences(checkout) == []
         launcher.assert_launchers_match_their_specs(checkout)
 
+    def test_a_launcher_rendered_before_its_apps_note_was_declined_passes_until_its_app_renders_again(
+            self, tmp_path: Path):
+        checkout = _checkout(tmp_path, NOTED)
+        launcher.write(checkout)
+        (spec,) = launcher.launchers(checkout)
+        rendered = checkout / spec.file
+        rendered.write_text(launcher.render(spec, before_decline=True), encoding="utf-8")
+        said = rendered.read_text(encoding="utf-8")
+        assert "Decline" not in said
+        assert '      Refuse noteText & vbCrLf & "The full log is at:"' in said
+
+        assert launcher.differences(checkout) == []
+
     def test_a_launcher_whose_error_box_has_no_copy_is_named(self, tmp_path: Path):
         checkout = _checkout(tmp_path, MINIMAL)
         launcher.write(checkout)
