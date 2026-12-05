@@ -14,7 +14,7 @@ _SENTENCE_STARTS = re.compile(r"(?:^|;;|[.!?:|]\s+|\s[-–—]\s+|[\"“(\n]|\{[
 _WORD = re.compile(r"(?<![%A-Za-z0-9])[A-Za-z][A-Za-z0-9'+]*")
 
 
-def _is_a_name_by_its_shape(word: str) -> bool:
+def _is_a_name_by_its_spelling(word: str) -> bool:
     return word == "I" or "+" in word or any(c.isupper() or c.isdigit() for c in word[1:])
 
 
@@ -27,7 +27,7 @@ def capitalized_words(text: str, names: Iterable[str]) -> list[str]:
     for piece in _SENTENCE_STARTS.split(text):
         for index, match in enumerate(_WORD.finditer(piece)):
             word = match.group(0)
-            if index and word[0].isupper() and word not in KEY_NAMES and not _is_a_name_by_its_shape(word):
+            if index and word[0].isupper() and word not in KEY_NAMES and not _is_a_name_by_its_spelling(word):
                 found.append(word)
     return found
 

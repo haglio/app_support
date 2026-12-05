@@ -98,7 +98,7 @@ def test_a_video_made_from_an_image_names_no_video_it_was_taken_from():
         "source_image"]
 
 
-def test_a_videos_orientation_is_the_shape_its_row_holds_or_else_the_folder_it_is_filed_in():
+def test_a_videos_orientation_is_the_one_its_row_holds_or_else_the_folder_it_is_filed_in():
     rows = [_outside("v1", f"{_KINO}/scene one.mp4", params={}, shape="landscape"),
             _outside("v2", f"{_KINO}/scene two.mp4", params={}),
             _outside("v3", "L:/library/elsewhere/scene three.mp4", params={})]

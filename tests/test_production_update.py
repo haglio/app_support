@@ -362,7 +362,7 @@ class TestAVersionThatOpensOnlyWithEveryKeyOfItsExample:
 
     def declaring(self, machine, *, overlay: dict) -> Path:
         checkout = machine.checkout(files={"pyproject.toml": pins() + self.OPENS_ONLY_WITH,
-                                           "content.example.json": json.dumps({"_comment": "its shape", "alpha": []})})
+                                           "content.example.json": json.dumps({"_comment": "its layout", "alpha": []})})
         (checkout / "content.local.json").write_text(json.dumps(overlay), encoding="utf-8")
         return checkout
 

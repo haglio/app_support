@@ -27,7 +27,7 @@ class TestThroughAHandle:
         "import panes\n\n\ndef f():\n    return panes._rows\n",
     ], ids=["private handle", "public handle", "alias", "alias of an alias", "annotated alias", "walrus",
             "parameter", "write", "returned", "getattr", "setattr", "module"])
-    def test_each_shape_is_one_reach(self, source: str):
+    def test_each_form_is_one_reach(self, source: str):
         assert len(_reaches(source)) == 1, source
 
     def test_the_reach_says_where_and_what(self):

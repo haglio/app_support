@@ -19,12 +19,13 @@ from app_support.video_action import STORED_ACTIONS_KEY
 from app_support.video_kind import classify
 from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, weight_for
 
+_STORED_ORIENTATION = "shape"
 RECORD_COLUMNS = (
     "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
     "positive_prompt", "negative_prompt", "seed",
     "recipe_category", "combined_labels", FAVORITE,
     "watch_completions", "watch_skips", "watch_locks",
-    "shape", "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
+    _STORED_ORIENTATION, "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
 )
 
 _SETTINGS = ("model", "style", "resolution", "aspect_ratio", "quality", "creativity")
@@ -94,8 +95,8 @@ def params_of(row: dict) -> dict:
 
 
 def orientation_of(row: dict, video: PurePath | None) -> str | None:
-    if row.get("shape") in ORIENTATIONS:
-        return row["shape"]
+    if row.get(_STORED_ORIENTATION) in ORIENTATIONS:
+        return row[_STORED_ORIENTATION]
     folders = PurePath(video).parent.parts if video is not None else ()
     return next((folder for folder in reversed(folders) if folder in ORIENTATIONS), None)
 

@@ -298,7 +298,7 @@ class TestTheFilesOnDisk:
         assert launcher.main([str(checkout)]) == 0
 
 
-EVERY_SHAPE = [
+EVERY_KIND = [
     launcher.Launcher("console.vbs", "Example", "-m example", log="state\\example.log"),
     launcher.Launcher("windowed.vbs", "Example", "-m example", interpreter="pythonw.exe",
                       named_interpreter="Example-Example.exe"),
@@ -318,17 +318,17 @@ EVERY_SHAPE = [
 ]
 
 
-@pytest.mark.parametrize("shape", EVERY_SHAPE, ids=lambda shape: shape.file)
+@pytest.mark.parametrize("kind", EVERY_KIND, ids=lambda kind: kind.file)
 class TestTheRendering:
-    def test_every_variable_is_declared_before_the_first_statement(self, shape):
-        code = [line for line in launcher.render(shape).splitlines()
+    def test_every_variable_is_declared_before_the_first_statement(self, kind):
+        code = [line for line in launcher.render(kind).splitlines()
                 if line and not line.startswith("'")]
 
         assert code[0] == "Option Explicit"
 
     def test_nothing_goes_on_pythonpath_and_no_python_on_path_is_used_so_the_siblings_come_from_the_venv(
-            self, shape):
-        text = launcher.render(shape)
+            self, kind):
+        text = launcher.render(kind)
 
         # CPython imports a repo folder on PYTHONPATH as a namespace package that shadows the venv's editable installs,
         # and a python found on PATH has none of the venv's siblings, so it dies importing before it can log a word.
@@ -336,14 +336,14 @@ class TestTheRendering:
         assert "where " not in text
         assert "py -3" not in text
 
-    def test_the_launcher_names_its_spec_and_how_to_render_it_again(self, shape):
-        header = launcher.render(shape).splitlines()[:3]
+    def test_the_launcher_names_its_spec_and_how_to_render_it_again(self, kind):
+        header = launcher.render(kind).splitlines()[:3]
 
-        assert f'"{shape.file}"' in header[0]
+        assert f'"{kind.file}"' in header[0]
         assert "python -m app_support.launcher --write" in header[1]
 
-    def test_the_launcher_is_plain_ascii(self, shape):
-        assert launcher.render(shape).isascii()
+    def test_the_launcher_is_plain_ascii(self, kind):
+        assert launcher.render(kind).isascii()
 
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the Windows script host")
