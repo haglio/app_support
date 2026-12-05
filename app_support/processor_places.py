@@ -22,6 +22,11 @@ THIS_COMPUTERS_PLACES = f"{THE_NAMESPACE_EVERY_LOGIN_SESSION_SHARES}haglio_test_
 FULL_RUN_GIVES_WAY_S = 5 * 60
 LOOKS_AGAIN_EVERY_S = 1.0
 SAYS_IT_WAITS_AFTER_S = 1.0
+PLACES_LENT_IN_FOUR_PROCESSORS = 3
+
+
+def places_on_a_computer_with(processors: int) -> int:
+    return max(processors * PLACES_LENT_IN_FOUR_PROCESSORS // 4, 1)
 
 
 def waiting_line(wanted: int, size: int, ahead: int) -> str:
@@ -41,7 +46,7 @@ class Places:
                  full_run_gives_way_s: float = FULL_RUN_GIVES_WAY_S,
                  looks_again_every_s: float = LOOKS_AGAIN_EVERY_S,
                  says_it_waits_after_s: float = SAYS_IT_WAITS_AFTER_S) -> None:
-        self._size = size or os.cpu_count() or 1
+        self._size = size or places_on_a_computer_with(os.cpu_count() or 1)
         self._names = [f"{name}_{number}" for number in range(self._size)]
         self._places = [SingleInstanceLock(name) for name in self._names]
         self._name = name

@@ -211,6 +211,24 @@ def test_a_run_takes_a_place_for_each_process_it_runs_tests_in(numprocesses, pla
     assert processor_places.places_a_run_takes(_a_run(numprocesses=numprocesses).option) == places
 
 
+@pytest.mark.parametrize(("processors", "places"), [(16, 12), (8, 6), (2, 1), (1, 1)])
+def test_a_computer_lends_tests_three_places_in_four_of_its_processors(processors, places):
+    assert processor_places.places_on_a_computer_with(processors) == places
+
+
+def test_the_pool_holds_the_places_this_computer_lends(monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 16)
+    pool = _pool(1) | {"size": None}
+    holder, = _started(_Run(pool, 99))
+    holder.got.wait()
+    waiting = _waiting(pool, 1, [], "after", short=True)
+    holder.ends()
+    waiting.got.wait()
+    waiting.ends()
+
+    assert waiting.said[0] == "Waiting for 1 of this computer's 12 test places, which other runs are using."
+
+
 def test_a_run_in_one_process_is_a_short_run():
     assert processor_places.is_short(_a_run().option)
     assert not processor_places.is_short(_a_run(numprocesses=8).option)
