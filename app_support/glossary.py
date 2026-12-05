@@ -63,6 +63,9 @@ def assert_rows_are_whole(glossary: Path) -> None:
         assert row["status"] in _STATUSES, f"{row['id']}: unknown status {row['status']!r}"
         assert row["thing"].strip(), f"{row['id']} does not say what it is"
         assert row["code_today"], f"{row['id']} names no word the code says today"
+        if row.get("screen") and len(row["code_today"]) > 1:
+            assert row["code_word"], (f"{row['id']}: the code says {len(row['code_today'])} words for one thing "
+                                      "on screen and picks none")
         if row["status"] == "ruled":
             assert row.get("ruled"), f"{row['id']} is ruled but says not when or where"
             assert row["code_word"], f"{row['id']} is ruled but names no code word"

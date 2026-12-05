@@ -52,6 +52,17 @@ def test_a_ruled_row_with_its_ruling_and_code_word_passes(tmp_path):
     glossary.assert_rows_are_whole(_glossary(tmp_path, _row(status="ruled", ruled="2026-01-01")))
 
 
+def test_a_thing_on_screen_the_code_says_several_words_for_must_pick_the_one_it_is_to_say(tmp_path):
+    row = _row(screen=["Clip seconds"], code_today=["clip seconds", "dwell", "pace"], code_word=None, status="kept")
+    with pytest.raises(AssertionError, match="alpha: the code says 3 words for one thing on screen and picks none"):
+        glossary.assert_rows_are_whole(_glossary(tmp_path, row))
+
+
+def test_a_row_of_words_no_screen_shows_may_list_several_without_picking_one(tmp_path):
+    row = _row(screen=None, code_today=["sheet", "strip"], code_word=None, status="kept")
+    glossary.assert_rows_are_whole(_glossary(tmp_path, row))
+
+
 def _source(tmp_path: Path, files: dict[str, str]) -> list[glossary.SourceLine]:
     for name, text in files.items():
         path = tmp_path / "pkg" / name
