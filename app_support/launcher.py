@@ -516,7 +516,7 @@ def _refusal_of_a_launch_that_never_came_up(launcher: Launcher) -> list[str]:
     return [
         "    noteText = LastLinesOf(notePath, 20)",
         "    If Len(noteText) > 0 Then",
-        '      Refuse noteText & vbCrLf & "The full log is at:" & vbCrLf & logPath',
+        '      Decline noteText & vbCrLf & "The full log is at:" & vbCrLf & logPath',
         "    Else",
         "      Refuse FailedStart()",
         "    End If",
@@ -741,20 +741,28 @@ def _tell(launcher: Launcher) -> str:
     take_down = "  TakeDownLoadingScreen\n" if launcher.loading_screen else ""
     return f"""\
 Sub Tell(message)
+  Show message, True
+End Sub
+
+Sub Show(message, workOnThis)
 {take_down}  If OnTheCommandLine() Then
     WScript.Echo "dialog: " & message
-  ElseIf Not ShownWithCopy(message) Then
+  ElseIf Not ShownWithCopy(message, workOnThis) Then
     MsgBox message, vbCritical, app
   End If
 End Sub
 
-Function ShownWithCopy(message)
+Function ShownWithCopy(message, workOnThis)
   Dim told
   Set told = shell.Environment("Process")
   told("{copyable_alert.TITLE}") = app
   told("{copyable_alert.MESSAGE}") = message
-  told("{copyable_alert.WORK_ON_THIS_LINK}") = {_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}
-  told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root
+  If workOnThis Then
+    told("{copyable_alert.WORK_ON_THIS_LINK}") = {_text(copyable_alert.link_filled_in_by_the_window(launcher.app))}
+    told("{copyable_alert.WORK_ON_THIS_FOLDER}") = root
+  Else
+    told("{copyable_alert.WORK_ON_THIS_LINK}") = ""
+  End If
 {_the_apps_icon(launcher)}  On Error Resume Next
   ShownWithCopy = shell.Run({_text(subprocess.list2cmdline(copyable_alert.COMMAND))}, 0, True) = 0
   If Err.Number <> 0 Then ShownWithCopy = False
@@ -767,6 +775,11 @@ End Function
 
 Sub Refuse(message)
   Tell message
+  WScript.Quit 1
+End Sub
+
+Sub Decline(message)
+  Show message, False
   WScript.Quit 1
 End Sub
 
