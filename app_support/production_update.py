@@ -24,6 +24,7 @@ from app_support.git_steps import (
     Refs,
     Run,
     StepFailed,
+    commit_here,
     default_branch,
     git,
     git_or_none,
@@ -352,8 +353,7 @@ def _branch_and_target(checkout: Path, *, run: Run, refs: Refs | None = None) ->
             named = ""
         if not named:
             raise _LeftAlone(f"nothing has passed yet: {commit_file} names no commit")
-        target = named if named in (refs.head, tracking) else git_or_none(
-            checkout, "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}", run=run)
+        target = named if named in (refs.head, tracking) else commit_here(checkout, named, run=run)
         missing = f"{commit_file} names {named[:8]}, which this checkout does not have"
     if target is None:
         raise _LeftAlone(missing)
@@ -543,8 +543,8 @@ def _pyproject_at(checkout: Path, commit: str, *, run: Run) -> str:
 
 
 def _cloning_from_here(workspace: Path, pins: Iterable[SiblingPin], *, run: Run) -> dict[str, str]:
-    held = [pin for pin in pins if git_or_none(
-        Path(workspace) / pin.repo, "rev-parse", "--verify", "--quiet", f"{pin.tag}^{{commit}}", run=run)]
+    held = [pin for pin in pins if commit_here(
+        Path(workspace) / pin.repo, pin.tag, run=run)]
     settings = {"GIT_CONFIG_COUNT": str(len(held))}
     for index, pin in enumerate(held):
         settings[f"GIT_CONFIG_KEY_{index}"] = f"url.{(Path(workspace) / pin.repo).as_posix()}.insteadOf"
