@@ -38,6 +38,16 @@ def test_ffprobe_runs_below_normal_priority_so_what_he_is_using_comes_first(answ
         "a stalled cloud file is never waited on for good")
 
 
+def test_a_probe_he_is_waiting_on_runs_at_normal_priority_so_a_busy_computer_cannot_hold_it_up(answering):
+    ffprobe = answering({GEOMETRY: "1920,1080"})
+
+    assert video_probe.WHILE_HE_WAITS.geometry(Path("example.mp4")) == Geometry(1920, 1080, 0)
+
+    lowered = subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.IDLE_PRIORITY_CLASS
+    assert not ffprobe.call_args.kwargs["creationflags"] & lowered
+    assert ffprobe.call_args.kwargs["timeout"] == video_probe.A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S
+
+
 def test_the_containers_duration_is_read_in_seconds(answering):
     answering({"format=duration": "1434.877098"})
 

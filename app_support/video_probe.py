@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -21,47 +22,57 @@ class Geometry(NamedTuple):
     rotation: int
 
 
-def run_behind_him(command: Sequence[str]) -> bytes:
-    try:
-        return run_process_tree(
-            list(command), timeout=A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S,
-            **hidden_subprocess_kwargs(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS),
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        log.warning("%s gave no answer about %s: %s", command[0], command[-1], exc)
-        return b""
+@dataclass(frozen=True)
+class Prober:
+    priority_class: int
+
+    def run(self, command: Sequence[str]) -> bytes:
+        try:
+            return run_process_tree(
+                list(command), timeout=A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S,
+                **hidden_subprocess_kwargs(creationflags=self.priority_class),
+            ).stdout
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            log.warning("%s gave no answer about %s: %s", command[0], command[-1], exc)
+            return b""
+
+    def ffprobe(self, arguments: Sequence[str]) -> str:
+        said = self.run(["ffprobe", "-v", "error", "-of", "csv=p=0", *arguments])
+        return said.decode("utf-8", errors="replace").strip()
+
+    def stream_entries(self, video: Path, entries: str) -> str:
+        return self.ffprobe(["-select_streams", "v:0", "-show_entries", entries, str(video)])
+
+    def format_entries(self, video: Path, entries: str) -> str:
+        return self.ffprobe(["-show_entries", entries, str(video)])
+
+    def geometry(self, video: Path) -> Geometry | None:
+        fields = self.stream_entries(video, _GEOMETRY_ENTRIES).split(",")
+        if len(fields) not in (2, 3):
+            return None
+        try:
+            width, height = int(fields[0]), int(fields[1])
+        except ValueError:
+            return None
+        try:
+            rotation = int(fields[2]) if len(fields) == 3 else 0
+        except ValueError:
+            rotation = 0
+        return Geometry(width, height, rotation)
+
+    def duration_seconds(self, video: Path) -> float | None:
+        try:
+            return float(self.format_entries(video, "format=duration"))
+        except ValueError:
+            return None
 
 
-def ffprobe(arguments: Sequence[str]) -> str:
-    said = run_behind_him(["ffprobe", "-v", "error", "-of", "csv=p=0", *arguments])
-    return said.decode("utf-8", errors="replace").strip()
+BEHIND_HIM = Prober(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+WHILE_HE_WAITS = Prober(subprocess.NORMAL_PRIORITY_CLASS)
 
-
-def stream_entries(video: Path, entries: str) -> str:
-    return ffprobe(["-select_streams", "v:0", "-show_entries", entries, str(video)])
-
-
-def format_entries(video: Path, entries: str) -> str:
-    return ffprobe(["-show_entries", entries, str(video)])
-
-
-def geometry(video: Path) -> Geometry | None:
-    fields = stream_entries(video, _GEOMETRY_ENTRIES).split(",")
-    if len(fields) not in (2, 3):
-        return None
-    try:
-        width, height = int(fields[0]), int(fields[1])
-    except ValueError:
-        return None
-    try:
-        rotation = int(fields[2]) if len(fields) == 3 else 0
-    except ValueError:
-        rotation = 0
-    return Geometry(width, height, rotation)
-
-
-def duration_seconds(video: Path) -> float | None:
-    try:
-        return float(format_entries(video, "format=duration"))
-    except ValueError:
-        return None
+run_behind_him = BEHIND_HIM.run
+ffprobe = BEHIND_HIM.ffprobe
+stream_entries = BEHIND_HIM.stream_entries
+format_entries = BEHIND_HIM.format_entries
+geometry = BEHIND_HIM.geometry
+duration_seconds = BEHIND_HIM.duration_seconds
