@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 
 from app_support import import_sweep, production_update
 from app_support.dependencies import SiblingPin, repinned, sibling_pins_in
+from app_support.git_steps import commit_here_or_on_github
 from app_support.logging_utils import configure_logging
 from app_support.production_update import (
     HOTFIX_REF,
@@ -26,7 +27,6 @@ from app_support.production_update import (
     Run,
     StepFailed,
     git,
-    git_or_none,
     hotfix_message,
     is_ancestor,
 )
@@ -278,17 +278,9 @@ def _removed(repository: Path, place: Path, run: Run) -> None:
 
 
 def _the_commit(repository: Path, revision: str, *, run: Run) -> str:
-    if found := _resolved(repository, revision, run=run):
-        return found
-    with contextlib.suppress(StepFailed):
-        git(repository, "fetch", "--quiet", "origin", f"refs/tags/{revision}:refs/tags/{revision}", run=run)
-    if found := _resolved(repository, revision, run=run):
+    if found := commit_here_or_on_github(repository, revision, run=run):
         return found
     raise Refused(f"{repository.name} has no {revision}, here or on GitHub")
-
-
-def _resolved(repository: Path, revision: str, *, run: Run) -> str | None:
-    return git_or_none(repository, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}", run=run)
 
 
 def _commits_between(repository: Path, older: str, newer: str, *, run: Run) -> int:

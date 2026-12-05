@@ -94,3 +94,23 @@ def test_uncommitted_changes_names_a_changed_tracked_file(repository: Path):
     (repository / "tracked.txt").write_text("two\n", encoding="utf-8")
 
     assert "tracked.txt" in git_steps.uncommitted_changes(repository, run=git_steps.run)
+
+
+def _clone_without_its_tags(origin: Path, into: Path) -> Path:
+    _git("clone", "-q", "--no-tags", "--no-hardlinks", str(origin), str(into), cwd=origin.parent)
+    return into
+
+
+def test_a_tag_this_checkout_has_not_fetched_is_fetched_from_origin(repository: Path, tmp_path: Path):
+    tagged = _commit(repository, "tagged")
+    _git("tag", "v0.1.2", cwd=repository)
+    clone = _clone_without_its_tags(repository, tmp_path / "clone")
+
+    assert git_steps.commit_here_or_on_github(clone, "v0.1.2", run=git_steps.run) == tagged
+
+
+def test_a_tag_neither_here_nor_on_origin_is_none(repository: Path, tmp_path: Path):
+    _commit(repository, "untagged")
+    clone = _clone_without_its_tags(repository, tmp_path / "clone")
+
+    assert git_steps.commit_here_or_on_github(clone, "v9.9.9", run=git_steps.run) is None
