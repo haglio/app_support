@@ -13,13 +13,14 @@ from app_support.written_file import ReadWhenChanged
 
 SETTINGS_ENV = "HAGLIO_SETTINGS"
 THE_EXAMPLE = "example"
+RADIO_VIDEOS = "ambient_audio_dir"
 
 EXAMPLE: dict[str, Any] = {
     "library_root": "C:/path/to/library-root",
     "project_roots": [],
     "genau_flick_words": {"one": "flick", "many": "flicks"},
     "genau_source": "example-loop-clips",
-    "ambient_audio_dir": "videos/example-folder/ambient-clips",
+    RADIO_VIDEOS: "videos/example-folder/ambient-clips",
     "genau_dir": "C:/path/to/library-root/videos/videos/genau",
     "kino_dir": "C:/path/to/library-root/videos/videos/kino",
     "genau_audio_dir": "C:/path/to/library-root/videos/audio/genau",
