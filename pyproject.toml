@@ -87,11 +87,10 @@ every-minutes = 2
 # Fields of records this package writes for the apps: Fun Time and Evolver read
 # a favorite's video and page, Fun Time and Line a run's length and exit, and
 # Fun Time's screens the monitors' whole box and main monitor; and of the place
-# a library item is filed, its item type and subcategory, which each app reads
-# to tell a video from an image and one site or workflow from another.
+# a library item is filed, its item type, which each app reads to tell a video
+# from an image.
 unread-dataclass-fields = ["Favorite.page",
                            "Place.item_type",
-                           "Place.subcategory",
                            "RunRecord.exit_code",
                            "Screens.virtual",
                            "Screens.primary"]

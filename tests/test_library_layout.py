@@ -197,3 +197,18 @@ def test_each_category_has_a_name_the_apps_file_and_find_by():
                                           projections=("equirect_360",), flicks="flicks")
 
     assert {folder.parts[6] for folder in folders} == named
+
+
+def test_a_cut_waits_in_the_inbox_under_the_folder_its_video_is_sorted_under():
+    video = library_layout.place_filed_at(LIBRARY / "items/originals/videos/2D/landscape/non_AI/full/a source/one.mp4")
+
+    assert library_layout.place_of_a_cut(video, vr=True, kept_among="flicks") == Place(
+        "inbox", "flicks", "VR", "unspecified_geometry", "non_AI", "genaumacher", "a source")
+
+
+def test_a_cut_of_a_video_a_model_made_or_of_no_video_filed_in_the_library_waits_under_other():
+    made_by_a_model = library_layout.place_filed_at(
+        LIBRARY / "items/originals/videos/2D/portrait/AI/origenerator/example_workflow/one.mp4")
+
+    assert {library_layout.place_of_a_cut(video, vr=False, kept_among="flicks").subcategory
+            for video in (made_by_a_model, None)} == {library_layout.CUT_FROM_NO_SORTED_VIDEO}

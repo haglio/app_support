@@ -57,6 +57,15 @@ class Place:
         return replace(self, stage=ENHANCED)
 
 
+CUT_FROM_NO_SORTED_VIDEO = "other"
+
+
+def place_of_a_cut(cut_from: Place | None, *, vr: bool, kept_among: str) -> Place:
+    sorted_under = (CUT_FROM_NO_SORTED_VIDEO if cut_from is None or cut_from.made_by_a_model
+                    else cut_from.subcategory)
+    return Place(INBOX, kept_among, VR if vr else FLAT, UNSPECIFIED_GEOMETRY, NON_AI, GENAUMACHER, sorted_under)
+
+
 def place_filed_at(file: PurePath) -> Place | None:
     found = _library_tree_and_place_of(file)
     return None if found is None else found[2]
