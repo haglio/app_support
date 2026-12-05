@@ -87,7 +87,7 @@ class TestWhatALauncherReports:
         ("launch_example.vbs", ".venv\\Scripts\\pythonw.exe", "Scripts\\pythonw.exe", "interpreter"),
         ("launch_example.vbs", "state\\example.log", "state\\other.log", "log"),
         ("launch_example.vbs", 'WScript.Echo "gate: " & gate', 'WScript.Echo "not: " & gate', "gate"),
-        ("launch_preview_branch.vbs", "\\preview", "\\pictures", "pictures"),
+        ("launch_preview_branch.vbs", "\\preview", "\\images", "images"),
         ("launch_preview_branch.vbs", 'WScript.Echo "rebase: " & rebase', 'WScript.Echo "not: " & rebase', "rebase"),
         ("launch_preview_branch.vbs", '"EXAMPLE_BRANCH_SESSION"', '"OTHER"', "environment"),
     ])
