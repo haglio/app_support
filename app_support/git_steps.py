@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
@@ -61,6 +62,18 @@ def git_or_none(checkout: Path, *arguments: str, run: Run) -> str | None:
         return git(checkout, *arguments, run=run) or None
     except StepFailed:
         return None
+
+
+def commit_here_or_on_github(checkout: Path, revision: str, *, run: Run) -> str | None:
+    if found := _commit_here(checkout, revision, run=run):
+        return found
+    with contextlib.suppress(StepFailed):
+        git(checkout, "fetch", "--quiet", "origin", f"refs/tags/{revision}:refs/tags/{revision}", run=run)
+    return _commit_here(checkout, revision, run=run)
+
+
+def _commit_here(checkout: Path, revision: str, *, run: Run) -> str | None:
+    return git_or_none(checkout, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}", run=run)
 
 
 def uncommitted_changes(checkout: Path, *, run: Run) -> str:
