@@ -65,10 +65,10 @@ $rows = New-Object System.Windows.Forms.TableLayoutPanel
 $rows.AutoSize = $true
 $rows.ColumnCount = 2
 $rows.RowCount = 2
-$picture = New-Object System.Windows.Forms.PictureBox
-$picture.Image = $icon.ToBitmap()
-$picture.SizeMode = 'AutoSize'
-$picture.Margin = New-Object System.Windows.Forms.Padding 0, 0, 12, 12
+$iconBox = New-Object System.Windows.Forms.PictureBox
+$iconBox.Image = $icon.ToBitmap()
+$iconBox.SizeMode = 'AutoSize'
+$iconBox.Margin = New-Object System.Windows.Forms.Padding 0, 0, 12, 12
 $said = New-Object System.Windows.Forms.Label
 $said.Text = $message
 $said.AutoSize = $true
@@ -111,7 +111,7 @@ if ($workOnThis) {{
   $buttons.Controls.Add($work)
 }}
 $buttons.Controls.Add($copy)
-$rows.Controls.Add($picture, 0, 0)
+$rows.Controls.Add($iconBox, 0, 0)
 $rows.Controls.Add($said, 1, 0)
 $rows.Controls.Add($buttons, 0, 1)
 $rows.SetColumnSpan($buttons, 2)

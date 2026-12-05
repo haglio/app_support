@@ -235,7 +235,7 @@ def test_each_of_many_files_is_read_again_only_after_it_is_written(tmp_path):
 
 
 def test_one_file_read_several_ways_is_kept_once_for_each_way(tmp_path):
-    path = tmp_path / "picture.txt"
+    path = tmp_path / "image.txt"
     publish_whole(path, "abc")
     reads: list[tuple[Path, int]] = []
 
@@ -277,7 +277,7 @@ def test_a_look_says_whether_the_file_holds_anything_to_read(tmp_path):
 
 
 def test_files_read_off_the_calling_thread_are_held_through_looks_alone(tmp_path):
-    path = tmp_path / "picture.txt"
+    path = tmp_path / "image.txt"
     publish_whole(path, "one")
     each: ReadEachWhenChanged[Path, str] = ReadEachWhenChanged(most=8, now_ns=LongAfterAnyStamp())
 

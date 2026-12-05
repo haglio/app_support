@@ -42,7 +42,7 @@ def _rebases(checkout: Path, launcher: Launcher) -> list[str]:
     return [str(_git_folder(checkout) / name) for name in REBASE_FOLDERS]
 
 
-def _pictures(checkout: Path, launcher: Launcher) -> list[str]:
+def _images(checkout: Path, launcher: Launcher) -> list[str]:
     if not (launcher.preview and launcher.loading_screen):
         return []
     screen = PureWindowsPath(launcher.log).with_suffix(".screen")
@@ -59,7 +59,7 @@ def _what_its_spec_says(checkout: Path, launcher: Launcher) -> dict[str, list[st
         "copy": [f"{venv / name} > {checkout / name}" for name in launcher.copy_from_primary],
         "gate": _gates(checkout, launcher),
         "rebase": _rebases(checkout, launcher),
-        "pictures": _pictures(checkout, launcher),
+        "images": _images(checkout, launcher),
     }
 
 

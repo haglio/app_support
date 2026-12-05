@@ -12,12 +12,12 @@ FRAMES_MEASURED_PER_SECOND = 2
 
 BLACK_AT_MOST = 24
 
-PICTURE_AT_LEAST = 0.5
+SHOWN_PART_AT_LEAST = 0.5
 
 Corners = tuple[int, int, int, int]
 
 
-class Picture(NamedTuple):
+class ShownPart(NamedTuple):
     width: int
     height: int
     left: int
@@ -47,7 +47,7 @@ def lit_corners(frames: Iterable[bytes], width: int, height: int) -> Corners | N
     return lit_columns[0], lit_rows[0], lit_columns[-1] + 1, lit_rows[-1] + 1
 
 
-def picture_inside(measured: Iterable[Corners | None], width: int, height: int) -> Picture | None:
+def shown_part_inside(measured: Iterable[Corners | None], width: int, height: int) -> ShownPart | None:
     corners = [corner for corner in measured if corner is not None]
     if not corners:
         return None
@@ -56,28 +56,28 @@ def picture_inside(measured: Iterable[Corners | None], width: int, height: int) 
     right = max(corner[2] for corner in corners)
     lower = max(corner[3] for corner in corners)
 
-    left, upper, picture_width, picture_height = _even_for_ffmpegs_crop(left, upper, right, lower, width, height)
+    left, upper, shown_width, shown_height = _even_for_ffmpegs_crop(left, upper, right, lower, width, height)
 
-    if picture_width >= width and picture_height >= height:
+    if shown_width >= width and shown_height >= height:
         return None
-    if picture_width < width * PICTURE_AT_LEAST or picture_height < height * PICTURE_AT_LEAST:
+    if shown_width < width * SHOWN_PART_AT_LEAST or shown_height < height * SHOWN_PART_AT_LEAST:
         return None
-    return Picture(picture_width, picture_height, left, upper)
+    return ShownPart(shown_width, shown_height, left, upper)
 
 
 def _even_for_ffmpegs_crop(left: int, upper: int, right: int, lower: int,
                            width: int, height: int) -> tuple[int, int, int, int]:
     left, upper = max(0, left - left % 2), max(0, upper - upper % 2)
-    picture_width = min(width - left, right - left + right % 2)
-    picture_height = min(height - upper, lower - upper + lower % 2)
-    return left, upper, picture_width - picture_width % 2, picture_height - picture_height % 2
+    shown_width = min(width - left, right - left + right % 2)
+    shown_height = min(height - upper, lower - upper + lower % 2)
+    return left, upper, shown_width - shown_width % 2, shown_height - shown_height % 2
 
 
-def picture_of(video: Path) -> Picture | None:
+def shown_part_of(video: Path) -> ShownPart | None:
     geometry, seconds = video_probe.geometry(video), video_probe.duration_seconds(video)
     if geometry is None or seconds is None or geometry.rotation % 360:
         return None
-    return picture_inside([_measure(video, seconds * point, geometry.width, geometry.height) for point in PROBE_POINTS],
+    return shown_part_inside([_measure(video, seconds * point, geometry.width, geometry.height) for point in PROBE_POINTS],
                           geometry.width, geometry.height)
 
 
@@ -91,3 +91,7 @@ def _measure(video: Path, at: float, width: int, height: int) -> Corners | None:
         "-an", "-filter_complex", each_frame_as_its_rows_then_its_columns, "-f", "rawvideo", "-pix_fmt", "gray", "-"])
     line = height + width
     return lit_corners((said[start:start + line] for start in range(0, len(said), line)), width, height)
+
+
+Picture = ShownPart
+picture_of = shown_part_of
