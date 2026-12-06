@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -97,3 +98,28 @@ def test_the_record_lives_in_the_librarys_app_data_for_funestra(tmp_path):
     margins.measure(_video(tmp_path))
 
     assert (tmp_path / "app_data" / "funestra" / "black_margins.json").is_file()
+
+
+def test_each_video_measured_keeps_its_measurement_as_the_shown_part(tmp_path):
+    video = _video(tmp_path)
+    _margins(tmp_path).measure(video)
+
+    written = json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
+    assert written[str(video)]["shown_part"] == list(PILLARBOXED)
+
+
+def test_a_record_written_before_the_shown_part_was_named_is_still_known_and_moved_to_the_name(tmp_path):
+    video = _video(tmp_path)
+    other = _video(tmp_path, "other.mp4")
+    _margins(tmp_path).measure(video)
+    _margins(tmp_path, _Measures(None)).measure(other)
+    record = tmp_path / "record.json"
+    written = json.loads(record.read_text(encoding="utf-8"))
+    for entry in written.values():
+        entry[MeasuredMargins.KEY_WRITTEN_BEFORE] = entry.pop("shown_part")
+    record.write_text(json.dumps(written), encoding="utf-8")
+
+    assert _margins(tmp_path).known(video) == (True, PILLARBOXED)
+    assert [sorted(entry) for entry in json.loads(record.read_text(encoding="utf-8")).values()] == [
+        ["shown_part", "stamp"], ["shown_part", "stamp"]]
+    assert _margins(tmp_path).known(other) == (True, None)
