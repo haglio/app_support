@@ -35,6 +35,6 @@
     "tests/test_threading_utils.py": 7,
     "tests/test_win32.py": 4,
     "tests/test_work_budget.py": 1,
-    "tests/test_worker_processes.py": 6
+    "tests/test_worker_processes.py": 5
   }
 }
