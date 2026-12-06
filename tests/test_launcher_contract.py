@@ -81,6 +81,13 @@ class TestWhatALauncherReports:
     def test_launchers_that_say_what_their_specs_say_pass(self, tmp_path: Path):
         assert_every_launcher_reports_its_spec(_checkout(tmp_path))
 
+    def test_a_preview_launcher_rendered_before_its_images_were_named_reports_its_spec(self, tmp_path: Path):
+        checkout = _checkout(tmp_path)
+        preview = checkout / "launch_preview_branch.vbs"
+        preview.write_text(launcher.before_images_were_named(preview.read_text(encoding="utf-8")), encoding="utf-8")
+
+        assert_every_launcher_reports_its_spec(checkout)
+
     @pytest.mark.parametrize(("file", "old", "new", "named"), [
         ("launch_example.vbs", "directory = root", 'directory = "C:\\elsewhere"', "directory"),
         ("launch_example.vbs", '"-m example --open "', '"-m other --open "', "arguments"),

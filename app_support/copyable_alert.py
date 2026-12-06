@@ -127,7 +127,12 @@ $form.Opacity = 1
 
 
 
-ENCODED = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
+def _encoded(script: str) -> str:
+    return base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+
+
+ENCODED = _encoded(SCRIPT)
+ENCODED_BEFORE_IMAGES_WERE_NAMED = _encoded(SCRIPT.replace("$iconBox", "$picture"))
 COMMAND = ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
            "-EncodedCommand", ENCODED)
 
