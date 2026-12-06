@@ -81,7 +81,7 @@ def _wakes_until_the_ceiling(idle: float) -> int:
     clock = worker_processes.StarvedClock(10 * 2**-7, lambda: None, tick=2**-7,
                                           idle_share=lambda: wakes.append(True) or idle)
     clock.start()
-    clock.join(5)
+    clock.join()
     return len(wakes)
 
 
