@@ -108,18 +108,13 @@ def test_each_video_measured_keeps_its_measurement_as_the_shown_part(tmp_path):
     assert written[str(video)]["shown_part"] == list(PILLARBOXED)
 
 
-def test_a_record_written_before_the_shown_part_was_named_is_still_known_and_moved_to_the_name(tmp_path):
+
+def test_an_entry_that_keeps_no_shown_part_is_measured_again(tmp_path):
     video = _video(tmp_path)
-    other = _video(tmp_path, "other.mp4")
     _margins(tmp_path).measure(video)
-    _margins(tmp_path, _Measures(None)).measure(other)
     record = tmp_path / "record.json"
     written = json.loads(record.read_text(encoding="utf-8"))
-    for entry in written.values():
-        entry[MeasuredMargins.KEY_WRITTEN_BEFORE] = entry.pop("shown_part")
+    del written[str(video)]["shown_part"]
     record.write_text(json.dumps(written), encoding="utf-8")
 
-    assert _margins(tmp_path).known(video) == (True, PILLARBOXED)
-    assert [sorted(entry) for entry in json.loads(record.read_text(encoding="utf-8")).values()] == [
-        ["shown_part", "stamp"], ["shown_part", "stamp"]]
-    assert _margins(tmp_path).known(other) == (True, None)
+    assert _margins(tmp_path).known(video) == (False, None)

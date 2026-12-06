@@ -28,13 +28,13 @@
       "id": "image",
       "thing": "a still one in the library or made by Origenerator, as opposed to a video; and the part of a video's frame that is not black margin",
       "screen": ["image"],
-      "his_word": "image; picture retired across the apps' code (2026-12-05)",
+      "his_word": "image",
       "code_today": ["image", "shown part"],
       "code_word": "image",
       "status": "ruled",
       "ruled": "his ruling of 2026-11-05, carried to the shared code 2026-12-05",
       "retired": ["picture"],
-      "keep": ["PictureBox", "\"picture\"", "\"pictures.json\"", "HAGLIO_LOADING_SCREEN_PICTURES"]
+      "keep": ["PictureBox"]
     }
   ]
 }
