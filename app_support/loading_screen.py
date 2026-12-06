@@ -19,12 +19,10 @@ if TYPE_CHECKING:
 
 FOLDER = "HAGLIO_LOADING_SCREEN"
 SNAPSHOTS_FOLDER = "HAGLIO_LOADING_SCREEN_IMAGES"
-SNAPSHOTS_FOLDER_RENDERED_BEFORE = "HAGLIO_LOADING_SCREEN_PICTURES"
 LINES = "HAGLIO_LOADING_SCREEN_LINES"
 OPENING = "opening.png"
 FULL = "full.png"
 SNAPSHOTS = "images.json"
-SNAPSHOTS_LEFT_BEFORE = "pictures.json"
 APP_WINDOW = "window.json"
 SHOWN = "shown.json"
 TAKEN = "taken"
@@ -91,8 +89,6 @@ class MeetingPlace:
 
     def snapshots(self) -> Snapshots | None:
         kept = self._snapshots_kept_in
-        if (kept / SNAPSHOTS_LEFT_BEFORE).exists():
-            (kept / SNAPSHOTS_LEFT_BEFORE).replace(kept / SNAPSHOTS)
         try:
             document = json.loads((kept / SNAPSHOTS).read_text(encoding="utf-8"))
             bar = tuple(int(edge) for edge in document["bar"])
@@ -143,13 +139,13 @@ class MeetingPlace:
 def meeting_place(environment: Mapping[str, str]) -> MeetingPlace | None:
     if not environment.get(FOLDER):
         return None
-    snapshots = environment.get(SNAPSHOTS_FOLDER) or environment.get(SNAPSHOTS_FOLDER_RENDERED_BEFORE)
+    snapshots = environment.get(SNAPSHOTS_FOLDER)
     return MeetingPlace(Path(environment[FOLDER]), tuple(json.loads(environment.get(LINES) or "[]")),
                         Path(snapshots) if snapshots else None)
 
 
 def handed_over(environment: MutableMapping[str, str]) -> dict[str, str]:
-    return {name: environment.pop(name) for name in (FOLDER, SNAPSHOTS_FOLDER, SNAPSHOTS_FOLDER_RENDERED_BEFORE, LINES) if name in environment}
+    return {name: environment.pop(name) for name in (FOLDER, SNAPSHOTS_FOLDER, LINES) if name in environment}
 
 
 def _app_window_in(path: Path) -> AppWindow | None:

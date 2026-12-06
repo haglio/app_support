@@ -25,15 +25,6 @@ class TestWhereTheLauncherAndTheAppMeet:
         assert place.folder == tmp_path / "screen"
         assert place.lines == ("Updating Example...", "Updating Hosted...")
 
-    def test_a_launcher_rendered_before_the_images_were_named_still_says_where_they_are_kept(self, tmp_path):
-        kept = tmp_path / "primary" / "screen" / "preview"
-        environment = {loading_screen.FOLDER: str(tmp_path / "screen"),
-                       loading_screen.SNAPSHOTS_FOLDER_RENDERED_BEFORE: str(kept)}
-
-        assert loading_screen.meeting_place(environment).snapshots_folder == kept
-        assert loading_screen.handed_over(environment) == {
-            loading_screen.FOLDER: str(tmp_path / "screen"), loading_screen.SNAPSHOTS_FOLDER_RENDERED_BEFORE: str(kept)}
-
     def test_the_names_launchers_and_apps_share_call_the_snapshots_images(self):
         assert (loading_screen.SNAPSHOTS_FOLDER, loading_screen.SNAPSHOTS) == (
             "HAGLIO_LOADING_SCREEN_IMAGES", "images.json")
@@ -92,16 +83,6 @@ class TestTheSnapshotsTheAppLeaves:
             '{"bar": [0, 0, 1, 1], "covers_every_monitor": true, "lines": []}', encoding="utf-8")
 
         assert place.snapshots().bar == (0, 0, 1, 1)
-
-    def test_snapshots_left_under_their_old_name_are_read_and_kept_under_the_new_one(self, tmp_path):
-        place = a_place(tmp_path)
-        place.leave_snapshots(opening=b"opening", full=b"full", updating=[], bar=(1, 2, 3, 4))
-        screen = tmp_path / "screen"
-        (screen / loading_screen.SNAPSHOTS).rename(screen / loading_screen.SNAPSHOTS_LEFT_BEFORE)
-
-        assert place.snapshots().bar == (1, 2, 3, 4)
-        assert (screen / loading_screen.SNAPSHOTS).exists()
-        assert not (screen / loading_screen.SNAPSHOTS_LEFT_BEFORE).exists()
 
     def test_a_launch_before_the_app_ever_left_snapshots_has_none(self, tmp_path):
         assert a_place(tmp_path).snapshots() is None
