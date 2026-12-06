@@ -209,18 +209,6 @@ class TestTheFilesOnDisk:
 
         assert launcher.differences(checkout) == []
 
-    def test_a_launcher_rendered_before_the_snapshots_were_called_images_passes_until_its_app_renders_again(
-            self, tmp_path: Path):
-        checkout = _checkout(tmp_path, SCREENED)
-        launcher.write(checkout)
-        (spec,) = launcher.launchers(checkout)
-        rendered = checkout / spec.file
-        before = launcher.before_snapshots_were_called_images(launcher.render(spec))
-        assert before != launcher.render(spec)
-        rendered.write_text(before, encoding="utf-8")
-
-        assert launcher.differences(checkout) == []
-
     def test_a_launcher_whose_error_box_has_no_copy_is_named(self, tmp_path: Path):
         checkout = _checkout(tmp_path, MINIMAL)
         launcher.write(checkout)

@@ -925,15 +925,8 @@ End Sub
 
 
 
-def before_snapshots_were_called_images(rendered: str) -> str:
-    return (rendered.replace(_text(loading_screen.SNAPSHOTS_FOLDER),
-                             _text(loading_screen.SNAPSHOTS_FOLDER_RENDERED_BEFORE))
-            .replace(_text(loading_screen.SNAPSHOTS), _text(loading_screen.SNAPSHOTS_LEFT_BEFORE)))
-
-
 def _renderings(launcher: Launcher) -> set[str]:
-    current = {render(launcher), render(launcher, before_decline=True)}
-    return current | {before_snapshots_were_called_images(rendered) for rendered in current}
+    return {render(launcher), render(launcher, before_decline=True)}
 
 
 def differences(checkout: Path) -> list[str]:
