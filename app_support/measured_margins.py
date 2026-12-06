@@ -19,7 +19,6 @@ def _stamp(video: Path) -> list[int] | None:
 
 class MeasuredMargins:
     KEY = "shown_part"
-    KEY_WRITTEN_BEFORE = "picture"
 
     def __init__(self, record: Path, *, measure: Callable[[Path], ShownPart | None] = shown_part_of) -> None:
         self._record = record
@@ -30,19 +29,10 @@ class MeasuredMargins:
 
     def known(self, video: Path) -> tuple[bool, ShownPart | None]:
         entry = read_json_or_empty(self._record).get(str(video))
-        if not isinstance(entry, dict) or entry.get("stamp") != _stamp(Path(video)):
+        if not isinstance(entry, dict) or entry.get("stamp") != _stamp(Path(video)) or self.KEY not in entry:
             return False, None
-        if self.KEY_WRITTEN_BEFORE in entry:
-            locked_update(self._record, self._renamed)
-            entry = {**entry, self.KEY: entry[self.KEY_WRITTEN_BEFORE]}
-        shown = entry.get(self.KEY)
+        shown = entry[self.KEY]
         return True, None if shown is None else ShownPart(*shown)
-
-    def _renamed(self, record: dict) -> dict:
-        for entry in record.values():
-            if isinstance(entry, dict) and self.KEY_WRITTEN_BEFORE in entry:
-                entry[self.KEY] = entry.pop(self.KEY_WRITTEN_BEFORE)
-        return record
 
     def measure(self, video: Path) -> ShownPart | None:
         stamp = _stamp(Path(video))
