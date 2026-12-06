@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path, PureWindowsPath
 
 from app_support import production_update, windows_settings
-from app_support.launcher import REBASE_FOLDERS, Launcher, dry_run, launchers
+from app_support.launcher import REBASE_FOLDERS, Launcher, ScriptHostRun, dry_run, launchers
 
 _MODULE = re.compile(r"-m\s+([\w.]+)")
 _FILE = re.compile(r'"\{root\}\\([^"]+\.py)"')
@@ -63,13 +63,19 @@ def _what_its_spec_says(checkout: Path, launcher: Launcher) -> dict[str, list[st
     }
 
 
+def _reported(report: ScriptHostRun, key: str) -> list[str]:
+    if key == "images":
+        return report.values("images") or report.values("pictures")
+    return report.values(key)
+
+
 def _report_differences(checkout: Path, launcher: Launcher) -> list[str]:
     arguments = (str(checkout),) if launcher.checkout_argument else ()
     report = dry_run(checkout / launcher.file, *arguments)
     scripts = _venv_checkout(checkout, launcher) / ".venv" / "Scripts"
     interpreters = {str(scripts / name) for name in (launcher.interpreter, launcher.named_interpreter) if name}
-    problems = [f"{launcher.file}: {key} is {report.values(key)}, its spec says {held}"
-                for key, held in _what_its_spec_says(checkout, launcher).items() if report.values(key) != held]
+    problems = [f"{launcher.file}: {key} is {_reported(report, key)}, its spec says {held}"
+                for key, held in _what_its_spec_says(checkout, launcher).items() if _reported(report, key) != held]
     if report.value("interpreter") not in interpreters:
         problems.append(f"{launcher.file}: interpreter is {report.value('interpreter')}, "
                         f"its spec says one of {sorted(interpreters)}")

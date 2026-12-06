@@ -925,6 +925,16 @@ End Sub
 
 
 
+def before_images_were_named(rendered: str) -> str:
+    return (rendered.replace("imagesFolder", "picturesFolder").replace('"images: "', '"pictures: "')
+            .replace(copyable_alert.ENCODED, copyable_alert.ENCODED_BEFORE_IMAGES_WERE_NAMED))
+
+
+def _renderings(launcher: Launcher) -> set[str]:
+    current = {render(launcher), render(launcher, before_decline=True)}
+    return current | {before_images_were_named(rendered) for rendered in current}
+
+
 def differences(checkout: Path) -> list[str]:
     checkout = Path(checkout)
     specs = {launcher.file: launcher for launcher in launchers(checkout)}
@@ -933,8 +943,7 @@ def differences(checkout: Path) -> list[str]:
         path = checkout / file
         if not path.is_file():
             problems.append(f"{file}: declared in pyproject.toml and never rendered")
-        elif path.read_text(encoding="utf-8", errors="replace") not in (
-                render(launcher), render(launcher, before_decline=True)):
+        elif path.read_text(encoding="utf-8", errors="replace") not in _renderings(launcher):
             problems.append(f"{file}: differs from its spec in pyproject.toml")
     problems += [f"{path.name}: a launcher with no spec in pyproject.toml, a fork from the rendered ones"
                  for path in sorted(checkout.glob("*.vbs")) if path.name not in specs]

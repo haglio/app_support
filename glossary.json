@@ -34,7 +34,7 @@
       "status": "ruled",
       "ruled": "his ruling of 2026-11-05, carried to the shared code 2026-12-05",
       "retired": ["picture"],
-      "keep": ["PictureBox", "\"picture\"", "\"pictures.json\"", "HAGLIO_LOADING_SCREEN_PICTURES", "Picture = ShownPart", "picture_of = shown_part_of"]
+      "keep": ["PictureBox", "picturesFolder", "\"pictures: \"", "\"$picture\"", "values(\"pictures\")", "\"picture\"", "\"pictures.json\"", "HAGLIO_LOADING_SCREEN_PICTURES", "Picture = ShownPart", "picture_of = shown_part_of"]
     }
   ]
 }
