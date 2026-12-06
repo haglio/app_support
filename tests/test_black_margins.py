@@ -173,6 +173,3 @@ class TestShownPartOf:
 
         assert shown_part_of(Path("scene.mp4")) is None
 
-
-def test_the_old_names_still_answer_until_every_app_has_moved_to_the_new_ones():
-    assert (black_margins.Picture, black_margins.picture_of) == (ShownPart, shown_part_of)
