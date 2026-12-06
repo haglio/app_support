@@ -925,14 +925,8 @@ End Sub
 
 
 
-def before_images_were_named(rendered: str) -> str:
-    return (rendered.replace("imagesFolder", "picturesFolder").replace('"images: "', '"pictures: "')
-            .replace(copyable_alert.ENCODED, copyable_alert.ENCODED_BEFORE_IMAGES_WERE_NAMED))
-
-
 def _renderings(launcher: Launcher) -> set[str]:
-    current = {render(launcher), render(launcher, before_decline=True)}
-    return current | {before_images_were_named(rendered) for rendered in current}
+    return {render(launcher), render(launcher, before_decline=True)}
 
 
 def differences(checkout: Path) -> list[str]:

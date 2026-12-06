@@ -91,7 +91,3 @@ def _measure(video: Path, at: float, width: int, height: int) -> Corners | None:
         "-an", "-filter_complex", each_frame_as_its_rows_then_its_columns, "-f", "rawvideo", "-pix_fmt", "gray", "-"])
     line = height + width
     return lit_corners((said[start:start + line] for start in range(0, len(said), line)), width, height)
-
-
-Picture = ShownPart
-picture_of = shown_part_of
