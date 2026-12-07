@@ -216,6 +216,11 @@ def exe_of(pid: int) -> str:
     return _opened(pid, _QUERY_LIMITED_INFORMATION, _exe, otherwise="")
 
 
+def started(pid: int) -> float:
+    return _opened(pid, _QUERY_LIMITED_INFORMATION,
+                   lambda handle: 0.0 if _has_ended(handle) else _started(handle), otherwise=0.0)
+
+
 def terminate(pid: int) -> bool:
     return _opened(pid, _TERMINATE, lambda handle: bool(_kernel32.TerminateProcess(handle, 1)),
                    otherwise=False)
@@ -334,9 +339,10 @@ def _from_its_memory(pid: int, read, *, access: int = 0):
         _kernel32.CloseHandle(handle)
 
 
-def wait_for_end(pid: int) -> bool:
+def wait_for_end(pid: int, within_s: float | None = None) -> bool:
+    waited = _INFINITE if within_s is None else round(within_s * 1000)
     return _opened(pid, _SYNCHRONIZE,
-                   lambda handle: _kernel32.WaitForSingleObject(handle, _INFINITE) == _WAIT_OBJECT_0,
+                   lambda handle: _kernel32.WaitForSingleObject(handle, waited) == _WAIT_OBJECT_0,
                    otherwise=False)
 
 
