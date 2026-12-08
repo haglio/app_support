@@ -109,3 +109,14 @@ def test_a_probe_that_cannot_run_or_never_answers_is_unknown(monkeypatch, error)
     monkeypatch.setattr(video_probe, "run_process_tree", refuse)
 
     assert duration_seconds(Path("cloud/scene one.mp4")) is None
+
+
+@pytest.mark.parametrize("error", [OSError("no ffprobe"), subprocess.TimeoutExpired("ffprobe", 60)])
+def test_a_caller_that_must_not_mistake_silence_for_an_unreadable_file_hears_no_answer(monkeypatch, error):
+    def refuse(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(video_probe, "run_process_tree", refuse)
+
+    with pytest.raises(video_probe.NoAnswer):
+        video_probe.BEHIND_HIM.saying_no_answer().duration_seconds(Path("cloud/scene one.mp4"))

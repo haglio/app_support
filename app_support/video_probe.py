@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
 
@@ -16,6 +16,10 @@ A_STALLED_CLOUD_FILE_IS_WAITED_FOR_S = 60
 _GEOMETRY_ENTRIES = "stream=width,height:stream_tags=rotate"
 
 
+class NoAnswer(Exception):
+    pass
+
+
 class Geometry(NamedTuple):
     width: int
     height: int
@@ -25,6 +29,10 @@ class Geometry(NamedTuple):
 @dataclass(frozen=True)
 class Prober:
     priority_class: int
+    says_no_answer: bool = False
+
+    def saying_no_answer(self) -> Prober:
+        return replace(self, says_no_answer=True)
 
     def run(self, command: Sequence[str]) -> bytes:
         try:
@@ -34,6 +42,8 @@ class Prober:
             ).stdout
         except (OSError, subprocess.TimeoutExpired) as exc:
             log.warning("%s gave no answer about %s: %s", command[0], command[-1], exc)
+            if self.says_no_answer:
+                raise NoAnswer(command[-1]) from exc
             return b""
 
     def ffprobe(self, arguments: Sequence[str]) -> str:
