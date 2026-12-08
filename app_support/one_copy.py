@@ -11,6 +11,7 @@ from typing import Protocol
 from app_support import processes, win32
 
 ENDING_TAKES_AT_MOST_S = 10.0
+ANOTHER_COPY_RUNS = 3
 _BOARD_SIZE = 256
 _HELD_FOR_AS_LONG_AS_THIS_PROCESS_RUNS: list[mmap.mmap] = []
 

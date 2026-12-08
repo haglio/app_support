@@ -22,7 +22,7 @@ import pytest
 from eventually import eventually
 from production_machine import IDENTIFIED, git
 
-from app_support import copyable_alert, launcher, loading_screen, production_update
+from app_support import copyable_alert, launcher, loading_screen, one_copy, production_update
 from app_support.launcher import (
     LauncherSpecError,
     ScriptHostRun,
@@ -100,6 +100,10 @@ class TestTheSpec:
     def test_watching_a_launch_needs_the_log_it_watches_beside(self, tmp_path: Path):
         with pytest.raises(LauncherSpecError, match="watch"):
             launchers(_checkout(tmp_path, MINIMAL + "watch = true\n"))
+
+    def test_asking_first_needs_an_update_to_skip(self, tmp_path: Path):
+        with pytest.raises(LauncherSpecError, match="asks-first"):
+            launchers(_checkout(tmp_path, MINIMAL + 'asks-first = "-m example.another_copy"\n'))
 
     def test_a_note_needs_the_watch_whose_failure_would_show_it(self, tmp_path: Path):
         with pytest.raises(LauncherSpecError, match="note"):
@@ -625,7 +629,10 @@ Class RehearsalShell
   Public Function Run(command, style, wait)
     Dim stream
     WScript.Echo "rehearsal: run " & command & " (style " & style & ", wait " & wait & ")"
-    If InStr(command, "app_support.loading_screen") > 0 Then
+    If InStr(command, "example.another_copy") > 0 Then
+      Run = {answer}
+      Exit Function
+    ElseIf InStr(command, "app_support.loading_screen") > 0 Then
 {screen}
     ElseIf InStr(command, "app_support.production_update") > 0 Then
       If InStr(command, "type nul") > 0 Then fso.CreateTextFile(fso.BuildPath(screenFolder, "updated"), True).Close
@@ -659,17 +666,21 @@ CHILD_DIES_LEAVING_A_NOTE = """\
     fso.CreateTextFile(exitedFlag, True).Close"""
 
 
-def _rehearsal_of(script: Path, child: str = "", screen: str = "") -> Path:
+def _rehearsal_filled(child: str = "", screen: str = "", answer: int = 0) -> str:
+    return _REHEARSAL.replace("{child}", child).replace("{screen}", screen).replace("{answer}", str(answer))
+
+
+def _rehearsal_of(script: Path, child: str = "", screen: str = "", answer: int = 0) -> Path:
     text = script.read_text(encoding="utf-8")
     first_statement = 'Set fso = CreateObject("Scripting.FileSystemObject")\n'
     assert text.count(first_statement) == 1
-    script.write_text(text.replace(first_statement, _REHEARSAL.replace("{child}", child).replace(
-        "{screen}", screen)), encoding="utf-8")
+    script.write_text(text.replace(first_statement, _rehearsal_filled(child, screen, answer)), encoding="utf-8")
     return script
 
 
-def _rehearse(script: Path, *arguments: str, child: str = "", screen: str = "") -> ScriptHostRun:
-    return run_under_script_host(_rehearsal_of(script, child, screen), *arguments, dry_run=False)
+def _rehearse(script: Path, *arguments: str, child: str = "", screen: str = "",
+              answer: int = 0) -> ScriptHostRun:
+    return run_under_script_host(_rehearsal_of(script, child, screen, answer), *arguments, dry_run=False)
 
 
 def _start_rehearsal(script: Path) -> subprocess.Popen:
@@ -948,8 +959,8 @@ run = "-m example"
 def _told_to_its_error_window(script: Path) -> dict[str, str]:
     text = script.read_text(encoding="utf-8")
     first_statement = 'Set fso = CreateObject("Scripting.FileSystemObject")\n'
-    shell_class = _REHEARSAL[_REHEARSAL.index("Class RehearsalShell"):].replace("{child}", "").replace(
-        "{screen}", "")
+    rehearsal = _rehearsal_filled()
+    shell_class = rehearsal[rehearsal.index("Class RehearsalShell"):]
     script.write_text(text.replace(first_statement, f"""\
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = New RehearsalShell
@@ -1063,6 +1074,7 @@ class TestTheChecksBite:
 
 UPDATER = Path("app_support") / ".venv" / "Scripts" / "pythonw.exe"
 KEPT = "\n[tool.haglio.production]\n"
+ASKS_FIRST = 'asks-first = "-m example.another_copy"\n'
 HOSTING = MINIMAL + KEPT + 'also-runs = ["hosted"]\n'
 
 
@@ -1147,6 +1159,40 @@ class TestTheUpdateBeforeALaunch:
 
         assert _line_index(run, "rehearsal: run " + _update_of(checkout)) < _line_index(
             run, f"rehearsal: environment {production_update.UPKEEP_MARK}=1")
+
+    def test_while_another_copy_runs_the_app_starts_at_once_without_updating(self, tmp_path: Path):
+        checkout = _checkout(tmp_path, WINDOWED + ASKS_FIRST + KEPT)
+        interpreter = _venv(checkout, "pythonw.exe") / "pythonw.exe"
+        _updater_beside(checkout)
+
+        run = _rehearsed_to_the_end(_rehearse(_rendered(checkout), answer=one_copy.ANOTHER_COPY_RUNS))
+
+        assert f'rehearsal: run "{interpreter}" -m example.another_copy (style 0, wait True)' in run.output
+        assert "production_update" not in run.output
+        assert f'rehearsal: run "{interpreter}" -m example (' in run.output
+
+    def test_with_no_other_copy_running_the_update_runs_first_as_ever(self, tmp_path: Path):
+        checkout = _checkout(tmp_path, WINDOWED + ASKS_FIRST + KEPT)
+        interpreter = _venv(checkout, "pythonw.exe") / "pythonw.exe"
+        _updater_beside(checkout)
+
+        run = _rehearsed_to_the_end(_rehearse(_rendered(checkout)))
+
+        asked = _line_index(run, f'rehearsal: run "{interpreter}" -m example.another_copy')
+        assert asked < _line_index(run, "rehearsal: run " + _update_of(checkout))
+
+    def test_the_ask_carries_what_the_app_is_given_and_the_update_never_does(self, tmp_path: Path):
+        checkout = _checkout(tmp_path, WINDOWED + ASKS_FIRST + 'environment = { EXAMPLE_BRANCH = "1" }\n' + KEPT)
+        interpreter = _venv(checkout, "pythonw.exe") / "pythonw.exe"
+        _updater_beside(checkout)
+
+        run = _rehearsed_to_the_end(_rehearse(_rendered(checkout)))
+
+        given = _line_index(run, "rehearsal: environment EXAMPLE_BRANCH=1")
+        asked = _line_index(run, f'rehearsal: run "{interpreter}" -m example.another_copy')
+        taken_back = _line_index(run, "rehearsal: environment without EXAMPLE_BRANCH")
+        updated = _line_index(run, "rehearsal: run " + _update_of(checkout))
+        assert given < asked < taken_back < updated
 
     def test_a_launch_waits_out_an_update_under_way_and_starts_when_it_ends(self, tmp_path: Path):
         checkout = _checkout(tmp_path, WINDOWED + KEPT)
