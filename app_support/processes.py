@@ -3,7 +3,8 @@ from __future__ import annotations
 import ctypes
 import dataclasses
 import os
-from collections.abc import Iterable, Mapping
+import time
+from collections.abc import Callable, Iterable, Mapping
 from ctypes import wintypes
 
 from app_support import macos
@@ -219,6 +220,11 @@ def exe_of(pid: int) -> str:
 def started(pid: int) -> float:
     return _opened(pid, _QUERY_LIMITED_INFORMATION,
                    lambda handle: 0.0 if _has_ended(handle) else _started(handle), otherwise=0.0)
+
+
+def seconds_since_this_process_started(*, started: Callable[[int], float] = started,
+                                       now: Callable[[], float] = time.time) -> float:
+    return now() - started(os.getpid())
 
 
 def terminate(pid: int) -> bool:
