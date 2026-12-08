@@ -93,10 +93,6 @@ def launchers(checkout: Path) -> list[Launcher]:
             raise LauncherSpecError(
                 f"{each.file}: loading-screen says {len(each.loading_screen)} lines for the "
                 f"{each.waits_on} checkouts a launch waits on, its own first and then each it also runs")
-        if each.asks_first and not each.waits_for_updates:
-            raise LauncherSpecError(
-                f"{each.file}: asks-first only lets a launch skip the update while another copy runs, "
-                "and this checkout declares no [tool.haglio.production] update to skip")
     return found
 
 
@@ -479,7 +475,8 @@ def _launch(launcher: Launcher, *, before_decline: bool) -> list[str]:
 
 
 def _before_the_app_runs(launcher: Launcher) -> list[str]:
-    lines = ["  ShowLoadingScreen"] if launcher.loading_screen else []
+    lines = _asking_whether_to_start(launcher)
+    lines += ["  ShowLoadingScreen"] if launcher.loading_screen else []
     lines += _catching_up(launcher)
     lines += [f"  CopyFromPrimary {_text(name)}" for name in launcher.copy_from_primary]
     if _runs_production(launcher):
@@ -503,13 +500,12 @@ def _before_the_app_runs(launcher: Launcher) -> list[str]:
     return lines
 
 
+def _asking_whether_to_start(launcher: Launcher) -> list[str]:
+    return ["  If HeKeptTheOtherCopy() Then Exit Sub"] if launcher.asks_first else []
+
+
 def _catching_up(launcher: Launcher) -> list[str]:
-    if not launcher.waits_for_updates:
-        return []
-    if not launcher.asks_first:
-        return ["  CatchUp", "  HoldGates"]
-    return ["  If AnotherCopyRuns() Then", "    ReDim held(-1)", "  Else",
-            "    CatchUp", "    HoldGates", "  End If"]
+    return ["  CatchUp", "  HoldGates"] if launcher.waits_for_updates else []
 
 
 def _runs_production(launcher: Launcher) -> bool:
@@ -650,9 +646,9 @@ Function AskFirst()
   AskFirst = Quote(interpreter) & " " & {_text(launcher.asks_first)}
 End Function
 
-Function AnotherCopyRuns()
+Function HeKeptTheOtherCopy()
   shell.CurrentDirectory = directory
-{given}  AnotherCopyRuns = (shell.Run(AskFirst(), 0, True) = {one_copy.ANOTHER_COPY_RUNS})
+{given}  HeKeptTheOtherCopy = (shell.Run(AskFirst(), 0, True) = {one_copy.ANOTHER_COPY_RUNS})
 {taken_back}End Function
 
 """
