@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PureWindowsPath
 
-from app_support import copyable_alert, loading_screen, production_update
+from app_support import copyable_alert, loading_screen, one_copy, production_update
 from app_support.subprocess_utils import run_process_tree
 
 DRY_RUN = "HAGLIO_LAUNCHER_DRY_RUN"
@@ -21,6 +21,7 @@ VENVS = ("own", "primary")
 _KEYS = frozenset({
     "app", "run", "interpreter", "named-interpreter", "venv", "log", "watch",
     "note", "environment", "copy-from-primary", "checkout-argument", "loading-screen", "preview",
+    "asks-first",
 })
 REBASE_FOLDERS = ("rebase-merge", "rebase-apply")
 _CHECKOUT_KEYS = frozenset({"missing", "gone", "flags"})
@@ -63,6 +64,7 @@ class Launcher:
     checkout_argument: CheckoutArgument | None = None
     loading_screen: tuple[str, ...] = ()
     preview: bool = False
+    asks_first: str | None = None
     waits_for_updates: bool = False
     also_runs: tuple[str, ...] = ()
     icon: str | None = None
@@ -91,6 +93,10 @@ def launchers(checkout: Path) -> list[Launcher]:
             raise LauncherSpecError(
                 f"{each.file}: loading-screen says {len(each.loading_screen)} lines for the "
                 f"{each.waits_on} checkouts a launch waits on, its own first and then each it also runs")
+        if each.asks_first and not each.waits_for_updates:
+            raise LauncherSpecError(
+                f"{each.file}: asks-first only lets a launch skip the update while another copy runs, "
+                "and this checkout declares no [tool.haglio.production] update to skip")
     return found
 
 
@@ -124,6 +130,7 @@ def _launcher(file: str, spec: dict) -> Launcher:
         checkout_argument=_checkout_argument(refuse, spec.get("checkout-argument")),
         loading_screen=tuple(spec.get("loading-screen", ())),
         preview=spec.get("preview", False),
+        asks_first=spec.get("asks-first"),
     )
     _refuse_contradictions(refuse, launcher)
     _refuse_logs_outside_the_checkout(refuse, launcher)
@@ -439,6 +446,8 @@ def _report(launcher: Launcher) -> list[str]:
         lines.append(f'  WScript.Echo "copy: " & {_path("primary", name)} & " > " & {_path("root", name)}')
     lines.append('  WScript.Echo "command: " & Command()')
     if launcher.waits_for_updates:
+        if launcher.asks_first:
+            lines.append('  WScript.Echo "asks first: " & AskFirst()')
         lines += ['  WScript.Echo "update: " & Update()', "  Dim gate", "  For Each gate In gates",
                   '    WScript.Echo "gate: " & gate', "  Next"]
     if launcher.waits_out_a_rebase:
@@ -471,8 +480,7 @@ def _launch(launcher: Launcher, *, before_decline: bool) -> list[str]:
 
 def _before_the_app_runs(launcher: Launcher) -> list[str]:
     lines = ["  ShowLoadingScreen"] if launcher.loading_screen else []
-    if launcher.waits_for_updates:
-        lines += ["  CatchUp", "  HoldGates"]
+    lines += _catching_up(launcher)
     lines += [f"  CopyFromPrimary {_text(name)}" for name in launcher.copy_from_primary]
     if _runs_production(launcher):
         lines += ["  On Error Resume Next",
@@ -493,6 +501,15 @@ def _before_the_app_runs(launcher: Launcher) -> list[str]:
     if launcher.loading_screen:
         lines.append("  StopIfCanceled")
     return lines
+
+
+def _catching_up(launcher: Launcher) -> list[str]:
+    if not launcher.waits_for_updates:
+        return []
+    if not launcher.asks_first:
+        return ["  CatchUp", "  HoldGates"]
+    return ["  If AnotherCopyRuns() Then", "    ReDim held(-1)", "  Else",
+            "    CatchUp", "    HoldGates", "  End If"]
 
 
 def _runs_production(launcher: Launcher) -> bool:
@@ -586,7 +603,7 @@ def _waiting_out_a_rebase(launcher: Launcher) -> str:
 
 def _gates(launcher: Launcher) -> str:
     return f"""\
-Function Update()
+{_asking_first(launcher)}Function Update()
   Update = Quote(updater) & " -m {production_update.__name__} --before-launch " & Quote(base)
 End Function
 
@@ -618,6 +635,26 @@ Sub ReleaseGates()
     If IsObject(held(index)) Then held(index).Close
   Next
 End Sub
+"""
+
+
+def _asking_first(launcher: Launcher) -> str:
+    if not launcher.asks_first:
+        return ""
+    given = "".join(f'  shell.Environment("Process").Item({_text(name)}) = {_text(value)}\n'
+                    for name, value in launcher.environment)
+    taken_back = "".join(f'  shell.Environment("Process").Remove {_text(name)}\n'
+                         for name, _ in launcher.environment)
+    return f"""\
+Function AskFirst()
+  AskFirst = Quote(interpreter) & " " & {_text(launcher.asks_first)}
+End Function
+
+Function AnotherCopyRuns()
+  shell.CurrentDirectory = directory
+{given}  AnotherCopyRuns = (shell.Run(AskFirst(), 0, True) = {one_copy.ANOTHER_COPY_RUNS})
+{taken_back}End Function
+
 """
 
 
