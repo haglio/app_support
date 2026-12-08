@@ -72,6 +72,17 @@ class TestWhatIsRunning:
         assert found.name.lower() == os.path.basename(PYTHON).lower()
         assert os.path.normcase(found.exe) == os.path.normcase(PYTHON)
 
+    def test_says_how_long_ago_this_process_started(self):
+        asked: list[int] = []
+
+        def started(pid: int) -> float:
+            asked.append(pid)
+            return 100.0
+
+        since = processes.seconds_since_this_process_started(started=started, now=lambda: 112.5)
+
+        assert (since, asked) == (12.5, [os.getpid()])
+
     def test_a_process_that_has_ended_is_not_running_while_its_handle_is_still_held(self, sleeper):
         child = sleeper(_marker())
         _the(child)
