@@ -101,9 +101,10 @@ class TestTheSpec:
         with pytest.raises(LauncherSpecError, match="watch"):
             launchers(_checkout(tmp_path, MINIMAL + "watch = true\n"))
 
-    def test_asking_first_needs_an_update_to_skip(self, tmp_path: Path):
-        with pytest.raises(LauncherSpecError, match="asks-first"):
-            launchers(_checkout(tmp_path, MINIMAL + 'asks-first = "-m example.another_copy"\n'))
+    def test_a_launcher_with_no_update_can_still_ask_about_another_copy_first(self, tmp_path: Path):
+        [launcher] = launchers(_checkout(tmp_path, MINIMAL + 'asks-first = "-m example.another_copy"\n'))
+
+        assert launcher.asks_first == "-m example.another_copy"
 
     def test_a_note_needs_the_watch_whose_failure_would_show_it(self, tmp_path: Path):
         with pytest.raises(LauncherSpecError, match="note"):
@@ -1160,7 +1161,7 @@ class TestTheUpdateBeforeALaunch:
         assert _line_index(run, "rehearsal: run " + _update_of(checkout)) < _line_index(
             run, f"rehearsal: environment {production_update.UPKEEP_MARK}=1")
 
-    def test_while_another_copy_runs_the_app_starts_at_once_without_updating(self, tmp_path: Path):
+    def test_once_he_leaves_the_other_copy_running_nothing_updates_or_starts(self, tmp_path: Path):
         checkout = _checkout(tmp_path, WINDOWED + ASKS_FIRST + KEPT)
         interpreter = _venv(checkout, "pythonw.exe") / "pythonw.exe"
         _updater_beside(checkout)
@@ -1169,7 +1170,7 @@ class TestTheUpdateBeforeALaunch:
 
         assert f'rehearsal: run "{interpreter}" -m example.another_copy (style 0, wait True)' in run.output
         assert "production_update" not in run.output
-        assert f'rehearsal: run "{interpreter}" -m example (' in run.output
+        assert f'rehearsal: run "{interpreter}" -m example (' not in run.output
 
     def test_with_no_other_copy_running_the_update_runs_first_as_ever(self, tmp_path: Path):
         checkout = _checkout(tmp_path, WINDOWED + ASKS_FIRST + KEPT)
@@ -1226,8 +1227,8 @@ class TestTheUpdateBeforeALaunch:
             pass
 
 
-def _screened(tmp_path: Path, *, snapshots: bool = True) -> Path:
-    checkout = _checkout(tmp_path, SCREENED)
+def _screened(tmp_path: Path, *, snapshots: bool = True, also: str = "") -> Path:
+    checkout = _checkout(tmp_path, SCREENED.replace("watch = true\n", "watch = true\n" + also))
     _venv(checkout, "python.exe")
     _updater_beside(checkout)
     if snapshots:
@@ -1275,6 +1276,22 @@ class TestTheLoadingScreenAtTheClick:
                                   f'"{_screen_of(checkout) / loading_screen.UPDATED}"" (style 0, wait False)')
         app = _line_index(run, f'rehearsal: run cmd /c cd /d "{checkout}"')
         assert max(told, lines) < screen < update < app
+
+    def test_the_ask_about_another_copy_comes_before_the_loading_screen(self, tmp_path: Path):
+        checkout = _screened(tmp_path, also=ASKS_FIRST)
+
+        run = _rehearsed_to_the_end(_rehearse(_rendered(checkout), child=CHILD_COMES_UP))
+
+        asked = _line_index(run, f'rehearsal: run "{checkout / ".venv" / "Scripts" / "python.exe"}" '
+                                 '-m example.another_copy')
+        assert asked < _line_index(run, f"rehearsal: run {_loading_screen_of(checkout)}")
+
+    def test_once_he_leaves_the_other_copy_running_no_loading_screen_comes_up(self, tmp_path: Path):
+        checkout = _screened(tmp_path, also=ASKS_FIRST)
+
+        run = _rehearsed_to_the_end(_rehearse(_rendered(checkout), answer=one_copy.ANOTHER_COPY_RUNS))
+
+        assert "app_support.loading_screen" not in run.output
 
     def test_a_dry_run_of_a_preview_names_the_snapshots_every_preview_of_the_app_shares(self, tmp_path: Path):
         primary, worktree = _worktree(tmp_path, PREVIEW)
