@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 
+from .bell import ring
 from .file_held_alone import opened_alone
 
 _ATTEMPTS_WHILE_HELD = 5
@@ -62,6 +63,7 @@ def publish_whole(
         with contextlib.suppress(OSError):
             mine.unlink(missing_ok=True)
         return False
+    ring(path)
     return True
 
 
