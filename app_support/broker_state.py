@@ -12,6 +12,7 @@ from .bell import INFINITE, WAIT_OBJECT_0, PublishedFile
 from .file_channel import publish_whole
 from .osr2_device import Osr2Mode, Osr2Trouble
 from .processes import is_running
+from .state_files import BROKER_STATE
 from .win32_loader import WIN32_AVAILABLE, load_dll
 
 _kernel32 = load_dll("kernel32", use_last_error=True)
@@ -56,6 +57,21 @@ def read(path: Path) -> BrokerState | None:
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return state if is_running(state.pid) else None
+
+
+def running(state_dir: Path) -> bool:
+    state = read(Path(state_dir) / BROKER_STATE)
+    return state is not None and state.running
+
+
+def mode(state_dir: Path) -> Osr2Mode:
+    state = read(Path(state_dir) / BROKER_STATE)
+    return Osr2Mode.OFF if state is None else state.mode
+
+
+def trouble(state_dir: Path) -> Osr2Trouble | None:
+    state = read(Path(state_dir) / BROKER_STATE)
+    return None if state is None else state.trouble
 
 
 _SYNCHRONIZE = 0x00100000
