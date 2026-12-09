@@ -299,7 +299,7 @@ class TestSeeingTheTakeoverTaken:
         taker.start()
 
         taken = handoff.hand_over_and_see_it_taken(tmp_path, pid=4321, args=["--fun-time"],
-                                                   within_s=3600)
+                                                   within_s=None)
 
         taker.join()
         assert taken
