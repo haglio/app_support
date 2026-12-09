@@ -294,7 +294,8 @@ class TestAMacApp:
 
         again = machine.bring_up(checkout, platform="darwin")
 
-        assert failed.failed and "xcodebuild failed" in failed.said
+        assert failed.failed
+        assert "xcodebuild failed" in failed.said
         assert machine.head(checkout) == machine.origin_head(checkout)
         assert again.said == "installed its Mac app"
 

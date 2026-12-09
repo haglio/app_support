@@ -9,9 +9,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import sysconfig
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from app_support import launcher, windows_settings
 from app_support.siblings import workspace_of
@@ -66,8 +67,13 @@ def render(agent: LaunchAgent) -> bytes:
     })
 
 
+def installed_python(*, bin_folder: str = sysconfig.get_config_var("BINDIR"),
+                     version: tuple[int, int] = sys.version_info[:2]) -> str:
+    return str(PurePosixPath(bin_folder) / f"python{version[0]}.{version[1]}")
+
+
 def searched_path(*, which: Callable[[str], str | None] = shutil.which) -> str:
-    folders = [str(Path(found).parent) for program in SEARCHED_FOR if (found := which(program))]
+    folders = [str(PurePosixPath(found).parent) for program in SEARCHED_FOR if (found := which(program))]
     return ":".join(dict.fromkeys([*folders, *WHERE_MACOS_KEEPS_ITS_OWN]))
 
 
@@ -89,10 +95,8 @@ def changes(workspace: Path, *, folder: Path, launchctl: Launchctl, domain: str,
             found.append(Change(f"fix {file}: {'; '.join(differences)}", load))
         elif launchctl("print", f"{domain}/{label}") != 0:
             found.append(Change(f"load {label}", load))
-    for file in sorted(folder.glob(f"{LABEL_PREFIX}*.plist")):
-        if file.stem not in wanted:
-            found.append(Change(f"remove {file}: no checkout lists it",
-                                functools.partial(_remove, launchctl, domain, file)))
+    found.extend(Change(f"remove {file}: no checkout lists it", functools.partial(_remove, launchctl, domain, file))
+                 for file in sorted(folder.glob(f"{LABEL_PREFIX}*.plist")) if file.stem not in wanted)
     return found
 
 
@@ -139,7 +143,7 @@ def main(argv: list[str] | None = None, *, run: Launchctl = launchctl, folder: P
     options = parser.parse_args(argv)
     found = changes(options.workspace or workspace_of(Path(__file__)),
                     folder=folder or Path.home() / "Library" / "LaunchAgents", launchctl=run,
-                    domain=domain or f"gui/{os.getuid()}", python=sys._base_executable, path=searched_path())
+                    domain=domain or f"gui/{os.getuid()}", python=installed_python(), path=searched_path())
     return windows_settings.report_or_make(found, write=options.write)
 
 

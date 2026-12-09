@@ -70,6 +70,12 @@ class TestALaunchAgent:
         assert mac_settings.searched_path(which=found.get) == "/opt/ports/bin:/opt/brew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 
+    def test_the_python_it_runs_is_the_one_this_machine_installed_not_a_virtual_environments(self):
+        named = mac_settings.installed_python(bin_folder="/opt/brew/opt/python@3.14/bin", version=(3, 14))
+
+        assert named == "/opt/brew/opt/python@3.14/bin/python3.14"
+
+
 class Launchctl:
     def __init__(self, *, loaded=(), refuses=()):
         self.loaded = set(loaded)
