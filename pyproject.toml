@@ -61,9 +61,10 @@ include = ["app_support*"]
 # app_support.production_update, which keeps every checkout beside this one at
 # what has shipped. Every launcher of the family runs it just before it starts
 # its app, from this checkout's own venv, and a scheduled task runs a pass over
-# all of them every two minutes. The launcher is rendered from this by
-# `python -m app_support.launcher --write`, and
-# `python -m app_support.windows_settings --write` registers the task.
+# all of them every two minutes, on Windows and on a Mac. The launcher is
+# rendered from this by `python -m app_support.launcher --write`;
+# `python -m app_support.windows_settings --write` registers the task, and
+# `python -m app_support.mac_settings --write` loads its launch agent on a Mac.
 [tool.haglio.launcher-gate]
 without-a-log = ["launch_production_updater.vbs"]
 
@@ -76,6 +77,7 @@ environment = { HAGLIO_UPKEEP = "1" }
 [tool.haglio.scheduled-tasks."Production updater"]
 launcher = "launch_production_updater.vbs"
 every-minutes = 2
+also-on-macos = true
 
 # Declared, so that the updater's own launcher waits out an update of this
 # checkout and brings it up first, as every app's launcher does for its own.

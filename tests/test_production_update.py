@@ -1501,6 +1501,11 @@ class TestThisCheckoutRunsTheUpdater:
         assert started.run == f"-m {production_update.__name__}"
         assert (production_update.UPKEEP_MARK, "1") in started.environment
 
+    def test_a_pass_runs_every_two_minutes_on_windows_and_on_a_mac(self):
+        (task,) = windows_settings.declared(self.CHECKOUT).scheduled_tasks
+
+        assert (task.every_minutes, task.also_on_macos) == (2, True)
+
     def test_every_launcher_finds_the_updater_where_this_checkouts_launcher_runs_it(self):
         (started,) = launcher.launchers(self.CHECKOUT)
 

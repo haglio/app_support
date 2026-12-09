@@ -22,6 +22,7 @@ TASK_FOLDER = "\\Haglio"
 _ADDED_WHEN_MISSING = ("checkout",)
 _SHORTCUT_KEYS = ("launcher", "icon", "app-id", "places")
 _TASK_KEYS = ("launcher", "every-minutes")
+_OPTIONAL_TASK_KEYS = ("also-on-macos",)
 _UNUSABLE_IN_A_FILE_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _KEPT_BY = re.compile(
     r"Kept by app_support\.windows_settings from (?P<checkout>[^\\]+)\\pyproject\.toml")
@@ -46,6 +47,7 @@ class TaskSpec:
     name: str
     launcher: str
     every_minutes: int
+    also_on_macos: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,11 +91,15 @@ def _shortcut(name: str, spec: dict, launchers: set[str]) -> ShortcutSpec:
 def _task(name: str, spec: dict, launchers: set[str]) -> TaskSpec:
     refuse = _refuser(f'[tool.haglio.scheduled-tasks."{name}"]')
     _refuse_unusable_name(refuse, name)
-    _refuse_other_keys(refuse, spec, _TASK_KEYS)
+    _refuse_other_keys(refuse, spec, _TASK_KEYS, optional=_OPTIONAL_TASK_KEYS)
     every = spec["every-minutes"]
     if isinstance(every, bool) or not isinstance(every, int) or every < 1:
         raise refuse(f"every-minutes must be a whole number of minutes, not {every!r}")
-    return TaskSpec(name=name, launcher=_launcher(refuse, spec, launchers), every_minutes=every)
+    also_on_macos = spec.get("also-on-macos", False)
+    if not isinstance(also_on_macos, bool):
+        raise refuse(f"also-on-macos must be true or false, not {also_on_macos!r}")
+    return TaskSpec(name=name, launcher=_launcher(refuse, spec, launchers), every_minutes=every,
+                    also_on_macos=also_on_macos)
 
 
 def _refuser(table: str):
@@ -107,8 +113,8 @@ def _refuse_unusable_name(refuse, name: str) -> None:
         raise refuse("the name must be one Windows can give a file")
 
 
-def _refuse_other_keys(refuse, spec: dict, keys: tuple[str, ...]) -> None:
-    unknown = sorted(set(spec) - set(keys))
+def _refuse_other_keys(refuse, spec: dict, keys: tuple[str, ...], *, optional: tuple[str, ...] = ()) -> None:
+    unknown = sorted(set(spec) - set(keys) - set(optional))
     if unknown:
         raise refuse(f"unknown key {', '.join(unknown)}")
     for key in keys:
@@ -329,7 +335,11 @@ def main(argv: list[str] | None = None, *, run=scheduled_tasks.schtasks) -> int:
                         help="the folder holding the checkouts, if not the one holding this one")
     options = parser.parse_args(argv)
     found = changes(options.workspace or workspace_of(Path(__file__)), run=run)
-    if not options.write:
+    return report_or_make(found, write=options.write)
+
+
+def report_or_make(found: list[Change], *, write: bool) -> int:
+    if not write:
         for change in found:
             print(change.what)
         return 1 if found else 0
