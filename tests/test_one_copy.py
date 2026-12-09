@@ -8,7 +8,7 @@ import uuid
 import pytest
 
 from app_support import processes, win32
-from app_support.one_copy import ENDING_TAKES_AT_MOST_S, NamedMemory, OneCopy
+from app_support.one_copy import NamedMemory, OneCopy
 
 MUTEX = "Global\\Example.Copy.0123456789ab"
 
@@ -22,8 +22,6 @@ class FakeMachine:
         self.processes = {process.pid: process for process in running}
         self.me = me
         self.ended: list[int] = []
-        self.stuck: set[int] = set()
-        self.waited: list[tuple[int, float]] = []
 
     def running(self) -> list[processes.Process]:
         return list(self.processes.values())
@@ -31,15 +29,10 @@ class FakeMachine:
     def started(self, pid: int) -> float:
         return self.processes[pid].started
 
-    def end(self, pid: int) -> bool:
+    def end_tree(self, pid: int) -> list[int]:
         self.ended.append(pid)
-        if pid not in self.stuck:
-            self.processes.pop(pid, None)
-        return True
-
-    def wait_for_end(self, pid: int, within_s: float) -> bool:
-        self.waited.append((pid, within_s))
-        return pid not in self.processes
+        self.processes.pop(pid, None)
+        return []
 
 
 class FakeMutexes:
@@ -93,17 +86,6 @@ def test_a_copy_that_could_not_claim_leaves_the_holders_record_alone(board):
     assert newcomer.ended == [7]
 
 
-def test_ending_the_other_copy_ends_everything_it_started(board):
-    _copy(board, FakeMachine(_process(7), me=7), FakeMutexes()).claim()
-    newcomer = FakeMachine(_process(7), _process(70, ppid=7, started=110.0),
-                           _process(700, ppid=70, started=120.0), _process(5, started=50.0),
-                           _process(8, started=200.0), me=8)
-
-    _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
-
-    assert newcomer.ended == [7, 70, 700]
-
-
 def test_a_process_that_was_given_the_holders_number_after_it_ended_is_left_running(board):
     _copy(board, FakeMachine(_process(7, started=100.0), me=7), FakeMutexes()).claim()
     newcomer = FakeMachine(_process(7, started=150.0), _process(8, started=200.0), me=8)
@@ -119,7 +101,7 @@ def test_a_copy_never_ends_the_process_it_runs_in(board):
 
     _copy(board, same_process, FakeMutexes(held=True)).end_the_other()
 
-    assert (same_process.ended, same_process.waited) == ([], [])
+    assert same_process.ended == []
 
 
 def test_with_no_holder_recorded_nothing_is_ended(board):
@@ -128,16 +110,6 @@ def test_with_no_holder_recorded_nothing_is_ended(board):
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
 
     assert newcomer.ended == []
-
-
-def test_a_copy_that_will_not_end_is_waited_for_only_so_long(board):
-    _copy(board, FakeMachine(_process(7), me=7), FakeMutexes()).claim()
-    newcomer = FakeMachine(_process(7), _process(8, started=200.0), me=8)
-    newcomer.stuck.add(7)
-
-    _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
-
-    assert newcomer.waited == [(7, ENDING_TAKES_AT_MOST_S)]
 
 
 _HOLD_THE_COPY = """
