@@ -6,6 +6,8 @@ BROKER_HEARTBEAT = "broker_heartbeat.txt"
 
 BROKER_MODE = "broker_mode.txt"
 
+BROKER_STATE = "broker_state.txt"
+
 OSR2_SERIAL_RX = "osr2_serial_rx.txt"
 
 OSR2_SERIAL_ANSWER = "osr2_serial_answer.txt"

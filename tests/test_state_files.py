@@ -118,6 +118,7 @@ def test_a_name_never_changes_because_a_writer_started_before_the_change_keeps_t
         "BROKER_CMD": "broker_cmd.txt",
         "BROKER_HEARTBEAT": "broker_heartbeat.txt",
         "BROKER_MODE": "broker_mode.txt",
+        "BROKER_STATE": "broker_state.txt",
         "OSR2_SERIAL_RX": "osr2_serial_rx.txt",
         "OSR2_SERIAL_ANSWER": "osr2_serial_answer.txt",
         "OSR2_SERIAL_TX": "osr2_serial_tx.txt",
