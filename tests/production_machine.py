@@ -23,7 +23,7 @@ def pins(**versions: str) -> str:
 
 
 def surrounded(**asked) -> dict:
-    fields = {name: asked.pop(name) for name in ("run", "in_use", "now") if name in asked}
+    fields = {name: asked.pop(name) for name in ("run", "in_use", "now", "platform") if name in asked}
     return {**asked, "surroundings": production_update.Surroundings(**fields)}
 
 
@@ -52,6 +52,7 @@ class Machine:
         self.clones = 0
         self.github_down = False
         self.offline = False
+        self.installs_fail = False
 
     def checkout(self, name: str = "example", *, venv: bool = True, files: dict[str, str] | None = None) -> Path:
         origin = self.base / "origins" / f"{name}.git"
@@ -153,6 +154,11 @@ class Machine:
                 {"name": origin.stem, "defaultBranchRef": {"name": "main", "target": {
                     "oid": git("rev-parse", "main", cwd=origin)}}}
                 for origin in sorted((self.base / "origins").glob("*.git"))]}}}})
+        if arguments[0].endswith(".sh"):
+            self.ran.append(("install", Path(arguments[0]).name, Path(cwd).name, dict(env or {})))
+            if self.installs_fail:
+                raise production_update.StepFailed(f"{arguments[0]} said: xcodebuild failed")
+            return ""
         if "pip" in arguments:
             self.ran.append(("pip", *arguments[arguments.index("pip") + 1:]))
             return ""

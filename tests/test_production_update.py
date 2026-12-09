@@ -246,6 +246,67 @@ class TestBringingOneCheckoutUp:
         assert machine.head(checkout) == target
 
 
+class TestAMacApp:
+    DECLARED = pins() + ('\n[tool.haglio.production]\n'
+                         'mac-app = { path = "~/Applications/Example.app", installed-by = "install_mac.sh" }\n')
+
+    def test_a_shipped_change_is_built_into_the_mac_app_after_the_code_moves(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        before = machine.head(checkout)
+        target = machine.ship(checkout, {"feature.txt": "new\n"})
+
+        outcome = machine.bring_up(checkout, platform="darwin")
+
+        assert machine.ran == [("merge",),
+                               ("install", "install_mac.sh", checkout.name, {production_update.UPKEEP_MARK: "1"})]
+        assert outcome.said == f"moved from {before[:8]} to {target[:8]}; installed its Mac app"
+
+    def test_nothing_changes_while_the_mac_app_runs(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        before = machine.head(checkout)
+        machine.ship(checkout, {"feature.txt": "new\n"})
+        asked = []
+
+        outcome = machine.bring_up(checkout, platform="darwin",
+                                   in_use=lambda places: asked.append(places) or [a_process("Example")])
+
+        assert machine.ran == []
+        assert machine.head(checkout) == before
+        assert outcome.said == "waiting for Example to close"
+        assert Path("~/Applications/Example.app").expanduser() in asked[0]
+
+    def test_a_mac_app_not_yet_built_from_the_checkouts_commit_is_built_once(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+
+        first = machine.bring_up(checkout, platform="darwin")
+        second = machine.bring_up(checkout, platform="darwin")
+
+        assert machine.ran == [("install", "install_mac.sh", checkout.name, {production_update.UPKEEP_MARK: "1"})]
+        assert first.said == "installed its Mac app"
+        assert second.said == f"up to date at {machine.head(checkout)[:8]}"
+
+    def test_a_mac_app_whose_build_failed_is_built_again_on_a_later_pass(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        machine.ship(checkout, {"feature.txt": "new\n"})
+        machine.installs_fail = True
+        failed = machine.bring_up(checkout, platform="darwin")
+        machine.installs_fail = False
+
+        again = machine.bring_up(checkout, platform="darwin")
+
+        assert failed.failed and "xcodebuild failed" in failed.said
+        assert machine.head(checkout) == machine.origin_head(checkout)
+        assert again.said == "installed its Mac app"
+
+    def test_off_a_mac_the_checkout_is_only_moved(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        machine.ship(checkout, {"feature.txt": "new\n"})
+
+        machine.bring_up(checkout, platform="win32")
+
+        assert machine.ran == [("merge",)]
+
+
 class TestSayingHowFarAnUpdateHasGot:
     @staticmethod
     def watched(machine, checkout, seen):
@@ -777,6 +838,15 @@ class TestTheDeclaration:
             pins() + f"\n[tool.haglio.production]\nalso-runs = {named}\n", encoding="utf-8")
 
         with pytest.raises(production_update.ProductionSpecError, match="also-runs"):
+            production_update.declared(tmp_path)
+
+    @pytest.mark.parametrize("named", ['"~/Applications/Example.app"', '{ path = "~/Example.app" }',
+                                       '{ path = "~/Example.app", installed-by = "../install.sh" }'])
+    def test_a_mac_app_names_where_it_is_and_the_script_in_the_checkout_that_installs_it(self, tmp_path, named):
+        (tmp_path / "pyproject.toml").write_text(
+            pins() + f"\n[tool.haglio.production]\nmac-app = {named}\n", encoding="utf-8")
+
+        with pytest.raises(production_update.ProductionSpecError, match="mac-app"):
             production_update.declared(tmp_path)
 
     def test_a_folder_with_no_pyproject_declares_nothing(self, tmp_path):
