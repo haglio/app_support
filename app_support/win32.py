@@ -9,7 +9,7 @@ import threading
 import uuid
 from collections.abc import Callable, Iterable, Sequence
 from ctypes import wintypes
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app_support import copyable_alert
@@ -407,9 +407,31 @@ class TaskbarApp:
     relaunch: str
 
 
+def implicit_app_shortcuts() -> Path:
+    return taskbar_pins().parent / "ImplicitAppShortcuts"
+
+
+def repoint_shortcuts_whose_icon_is_gone(app_id: str, app: TaskbarApp, *,
+                                         folder: Path | None = None) -> None:
+    program, _, arguments = app.relaunch.partition(" ")
+    for lnk in sorted((implicit_app_shortcuts() if folder is None else folder).glob("*/*.lnk")):
+        try:
+            kept = read_shortcut(str(lnk))
+            if kept.app_id != app_id or Path(kept.icon).is_file():
+                continue
+            same_program = Path(kept.target).name.lower() == Path(program).name.lower()
+            write_shortcut(str(lnk), replace(
+                kept, target=kept.target if same_program else program, arguments=arguments,
+                icon=str(app.icon), icon_index=0))
+        except OSError as refusal:
+            logger.warning("Could not repoint %s at %s: %s", lnk, app.icon, refusal)
+
+
 def dress_window(hwnd: int, app_id: str, app: TaskbarApp | None = None, *,
                  shell32=_shell32) -> None:
     """Put *app_id* on *hwnd*, and with *app* what a shortcut would give its taskbar button. Windows reads them as it makes the button, so they go on before the window is first shown, and it uses the name and relaunch command only together; without them the button wears the executable's icon whenever the window is too busy to say its own."""
+    if app is not None:
+        repoint_shortcuts_whose_icon_is_gone(app_id, app)
     get_store = _declare(shell32(), "SHGetPropertyStoreForWindow", ctypes.c_long,
                          wintypes.HWND, ctypes.POINTER(_GUID), ctypes.POINTER(ctypes.c_void_p))
     prop_store = ctypes.c_void_p()

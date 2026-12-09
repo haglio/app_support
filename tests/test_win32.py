@@ -35,12 +35,14 @@ from app_support.win32 import (
     described_taskbar_app,
     dress_window,
     force_foreground_window,
+    implicit_app_shortcuts,
     is_mutex_held,
     mutex_name,
     process_started,
     put_this_process_at,
     read_shortcut,
     release_mutex,
+    repoint_shortcuts_whose_icon_is_gone,
     seconds_since_input,
     set_app_user_model_id,
     set_shortcut_app_user_model_id,
@@ -606,6 +608,22 @@ class TestAWindowDressedOnWindows:
         finally:
             destroy()
 
+    def test_its_apps_shortcut_left_by_a_preview_since_deleted_is_repointed_first(
+            self, monkeypatch, tmp_path: pathlib.Path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        lnk = implicit_app_shortcuts() / "a26a46c5240960c0" / "Example.lnk"
+        lnk.parent.mkdir(parents=True)
+        write_shortcut(str(lnk), Shortcut(target=r"C:\Windows\System32\wscript.exe",
+                                          icon=str(tmp_path / "gone.ico"),
+                                          app_id="Example.App.Preview"))
+        hwnd, destroy = _a_window_never_shown()
+        try:
+            dress_window(hwnd, "Example.App.Preview", _EXAMPLE_APP)
+        finally:
+            destroy()
+
+        assert pathlib.Path(read_shortcut(str(lnk)).icon) == _EXAMPLE_APP.icon
+
     def test_dressed_again_without_an_app_it_keeps_only_the_new_identity(self):
         hwnd, destroy = _a_window_never_shown()
         try:
@@ -617,6 +635,76 @@ class TestAWindowDressedOnWindows:
                 "id": "Example.Host", "relaunch": None, "name": None, "icon": None}
         finally:
             destroy()
+
+
+@pytest.mark.skipif(not hasattr(ctypes, "windll"), reason="COM: only Windows can say")
+class TestShortcutsWhoseIconIsGone:
+    def _the_shortcut_windows_kept(self, folder: pathlib.Path, name: str, app_id: str,
+                                   icon: pathlib.Path) -> pathlib.Path:
+        lnk = folder / "a26a46c5240960c0" / f"{name}.lnk"
+        lnk.parent.mkdir(parents=True, exist_ok=True)
+        write_shortcut(str(lnk), Shortcut(target=r"C:\Windows\System32\wscript.exe",
+                                          arguments=f'"{icon.parent / "start.vbs"}"',
+                                          icon=str(icon), app_id=app_id))
+        return lnk
+
+    def _the_app(self, tmp_path: pathlib.Path) -> TaskbarApp:
+        icon = tmp_path / "today" / "preview.ico"
+        icon.parent.mkdir()
+        icon.write_bytes(b"")
+        return TaskbarApp(name="Example - preview of today's feature", icon=icon,
+                          relaunch=f'wscript.exe "{tmp_path / "today" / "start.vbs"}"')
+
+    def test_one_left_by_a_preview_since_deleted_wears_todays_icon_and_relaunches_today(
+            self, tmp_path: pathlib.Path):
+        folder = tmp_path / "ImplicitAppShortcuts"
+        lnk = self._the_shortcut_windows_kept(folder, "Example - preview of an old feature",
+                                              "Example.App.Preview", tmp_path / "gone" / "preview.ico")
+        app = self._the_app(tmp_path)
+
+        repoint_shortcuts_whose_icon_is_gone("Example.App.Preview", app, folder=folder)
+
+        read = read_shortcut(str(lnk))
+        assert pathlib.Path(read.icon) == app.icon
+        assert pathlib.Path(read.target).name.lower() == "wscript.exe"
+        assert read.arguments == f'"{tmp_path / "today" / "start.vbs"}"'
+        assert read.app_id == "Example.App.Preview"
+
+    def test_one_of_another_identity_or_whose_icon_is_still_there_is_left_as_it_was(
+            self, tmp_path: pathlib.Path):
+        folder = tmp_path / "ImplicitAppShortcuts"
+        other = self._the_shortcut_windows_kept(folder, "Other", "Other.App",
+                                                tmp_path / "gone" / "preview.ico")
+        kept_icon = tmp_path / "kept" / "preview.ico"
+        kept_icon.parent.mkdir()
+        kept_icon.write_bytes(b"")
+        kept = self._the_shortcut_windows_kept(folder, "Kept", "Example.App.Preview", kept_icon)
+        before = {lnk: lnk.read_bytes() for lnk in (other, kept)}
+
+        repoint_shortcuts_whose_icon_is_gone("Example.App.Preview", self._the_app(tmp_path),
+                                             folder=folder)
+
+        assert {lnk: lnk.read_bytes() for lnk in (other, kept)} == before
+
+    def test_a_shortcut_that_cannot_be_read_does_not_stop_the_rest(self, tmp_path: pathlib.Path):
+        folder = tmp_path / "ImplicitAppShortcuts"
+        (folder / "broken").mkdir(parents=True)
+        (folder / "broken" / "Broken.lnk").write_bytes(b"not a shortcut")
+        lnk = self._the_shortcut_windows_kept(folder, "Old", "Example.App.Preview",
+                                              tmp_path / "gone" / "preview.ico")
+        app = self._the_app(tmp_path)
+
+        repoint_shortcuts_whose_icon_is_gone("Example.App.Preview", app, folder=folder)
+
+        assert pathlib.Path(read_shortcut(str(lnk)).icon) == app.icon
+
+    def test_the_shortcuts_are_where_windows_keeps_one_per_identity(self, monkeypatch,
+                                                                    tmp_path: pathlib.Path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+
+        assert implicit_app_shortcuts() == (tmp_path / "Microsoft" / "Internet Explorer"
+                                            / "Quick Launch" / "User Pinned"
+                                            / "ImplicitAppShortcuts")
 
 
 class TestMutexName:
