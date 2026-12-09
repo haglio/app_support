@@ -28,7 +28,7 @@ _kernel32.CloseHandle.restype = wintypes.BOOL
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
-def _first_ready(handles: list[int], timeout: float | None) -> int | None:
+def first_ready(handles: list[int], timeout: float | None) -> int | None:
     array = (wintypes.HANDLE * len(handles))(*handles)
     while True:
         ms = _A_WAIT_FOR_EVER_LOOKS_UP_FOR_CTRL_C_EVERY_MS if timeout is None else max(0, int(timeout * 1000))
@@ -84,7 +84,7 @@ class SingleInstanceLock:
 
 
 def first_taken(locks: list[SingleInstanceLock], *, timeout: float | None) -> SingleInstanceLock | None:
-    ready = _first_ready([lock.handle for lock in locks], timeout)
+    ready = first_ready([lock.handle for lock in locks], timeout)
     return None if ready is None else locks[ready].taken_by_waiting()
 
 

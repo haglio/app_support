@@ -9,6 +9,8 @@ from ctypes import wintypes
 
 from app_support import macos, win32
 
+from .machine_line import first_ready
+
 OFFSCREEN = "offscreen"
 AGENT = "agent"
 HIS = "his"
@@ -358,6 +360,15 @@ def wait_for_end(pid: int) -> bool:
     return _opened(pid, _SYNCHRONIZE,
                    lambda handle: _kernel32.WaitForSingleObject(handle, _INFINITE) == _WAIT_OBJECT_0,
                    otherwise=False)
+
+
+def wait_for_a_handle_or_the_end_of(handle, pid: int | None) -> bool:
+    if pid:
+        ended = _opened(pid, _SYNCHRONIZE, lambda process: first_ready([handle, process], None) == 1)
+        if ended is not None:
+            return ended
+    first_ready([handle], None)
+    return False
 
 
 def console_host_of(pid: int) -> int | None:
