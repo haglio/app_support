@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import launcher, windows_settings
-from app_support.siblings import not_a_checkout, workspace_of
+from app_support.siblings import workspace_of
 from app_support.windows_settings import Change, WindowsSettingsError
 
 LABEL_PREFIX = "haglio."
@@ -37,11 +37,9 @@ class LaunchAgent:
 
 def agents_declared(workspace: Path, *, python: str, path: str) -> list[LaunchAgent]:
     agents = []
-    for checkout in sorted(Path(workspace).iterdir()):
-        if not_a_checkout(checkout.name) or not (checkout / "pyproject.toml").is_file():
-            continue
+    for checkout, declarations in windows_settings.checkouts_declaring(workspace).values():
         started_by = {found.file: found for found in launcher.launchers(checkout)}
-        for task in windows_settings.declared(checkout).scheduled_tasks:
+        for task in declarations.scheduled_tasks:
             if not task.also_on_macos:
                 continue
             started = started_by[task.launcher]
