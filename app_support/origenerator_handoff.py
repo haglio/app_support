@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import NamedTuple
 
+from app_support.bell import ListeningBell, ring
 from app_support.file_channel import read_whole
 from app_support.siblings import primary_checkout_of
 from app_support.win32 import process_started
@@ -66,6 +68,7 @@ def offer_this_process(*places: Path, starting: bool = False) -> None:
     for place in places:
         place.mkdir(parents=True, exist_ok=True)
         (place / OFFER).write_text(offer, encoding="utf-8")
+        ring(place / OFFER)
 
 
 def the_offer_in(place: Path) -> Offer | None:
@@ -92,8 +95,9 @@ the_shape_shown_in = the_orientation_shown_in
 
 def withdraw_the_offer(*places: Path) -> None:
     for place in places:
-        (place / OFFER).unlink(missing_ok=True)
-        (place / SHOWING).unlink(missing_ok=True)
+        for left in (OFFER, SHOWING):
+            (place / left).unlink(missing_ok=True)
+            ring(place / left)
 
 
 def hand_over(place: Path, *, pid: int, args: list[str]) -> None:
@@ -101,6 +105,22 @@ def hand_over(place: Path, *, pid: int, args: list[str]) -> None:
     staged = takeover.with_name(f"{TAKEOVER}.tmp")
     staged.write_text(json.dumps({_PID: pid, _ARGS: args}), encoding="utf-8")
     os.replace(staged, takeover)
+    ring(takeover)
+
+
+def hand_over_and_see_it_taken(place: Path, *, pid: int, args: list[str], within_s: float) -> bool:
+    bell = ListeningBell(place / TAKEOVER)
+    try:
+        hand_over(place, pid=pid, args=args)
+        give_up_at = time.monotonic() + within_s
+        while a_takeover_waits_in(place):
+            left = give_up_at - time.monotonic()
+            if left <= 0:
+                return False
+            bell.wait(left)
+        return True
+    finally:
+        bell.close()
 
 
 def a_takeover_waits_in(place: Path) -> bool:
@@ -118,6 +138,7 @@ def take_the_takeover(place: Path) -> Takeover | None:
         raise ValueError(f"{takeover} holds no takeover: {not_one!r}") from not_one
     finally:
         takeover.unlink(missing_ok=True)
+        ring(takeover)
 
 
 def claim_the_osr2(*places: Path) -> None:
@@ -125,6 +146,7 @@ def claim_the_osr2(*places: Path) -> None:
     for place in places:
         place.mkdir(parents=True, exist_ok=True)
         (place / SESSION).write_text(claim, encoding="utf-8")
+        ring(place / SESSION)
 
 
 def a_session_claims_the_osr2(place: Path) -> bool:

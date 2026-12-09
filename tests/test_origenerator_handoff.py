@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 
 from app_support import file_channel
 from app_support import origenerator_handoff as handoff
+from app_support.bell import ListeningBell
 from app_support.file_held_alone import held_alone, let_go_of
 from app_support.win32 import process_started
 
@@ -258,3 +260,60 @@ class TestWhereTheyMeet:
 
         assert [handoff.a_session_claims_the_osr2(place) for place in (worktree / "state", production / "state")] == [
             True, True]
+
+
+def _heard_while(tmp_path: Path, name: str, act) -> bool:
+    bell = ListeningBell(tmp_path / name)
+    try:
+        act()
+        return bell.wait(0)
+    finally:
+        bell.close()
+
+
+class TestEveryChangeRingsItsFile:
+    def test_a_takeover_handed_over_rings(self, tmp_path: Path):
+        assert _heard_while(tmp_path, handoff.TAKEOVER,
+                            lambda: handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"]))
+
+    def test_a_takeover_taken_rings(self, tmp_path: Path):
+        handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"])
+
+        assert _heard_while(tmp_path, handoff.TAKEOVER, lambda: handoff.take_the_takeover(tmp_path))
+
+    def test_a_claim_on_the_osr2_rings(self, tmp_path: Path):
+        assert _heard_while(tmp_path, handoff.SESSION, lambda: handoff.claim_the_osr2(tmp_path))
+
+    def test_an_offer_rings(self, tmp_path: Path):
+        assert _heard_while(tmp_path, handoff.OFFER, lambda: handoff.offer_this_process(tmp_path))
+
+    def test_an_offer_withdrawn_rings(self, tmp_path: Path):
+        handoff.offer_this_process(tmp_path)
+
+        assert _heard_while(tmp_path, handoff.OFFER, lambda: handoff.withdraw_the_offer(tmp_path))
+
+
+class TestSeeingTheTakeoverTaken:
+    def test_a_takeover_the_app_takes_is_seen_taken_the_moment_it_goes(self, tmp_path: Path):
+        taker = threading.Thread(target=lambda: _take_once_handed(tmp_path), daemon=True)
+        taker.start()
+
+        taken = handoff.hand_over_and_see_it_taken(tmp_path, pid=4321, args=["--fun-time"],
+                                                   within_s=3600)
+
+        taker.join()
+        assert taken
+
+    def test_a_takeover_nobody_takes_is_not_seen_taken(self, tmp_path: Path):
+        assert not handoff.hand_over_and_see_it_taken(tmp_path, pid=4321, args=["--fun-time"],
+                                                      within_s=0)
+
+
+def _take_once_handed(place: Path) -> None:
+    bell = ListeningBell(place / handoff.TAKEOVER)
+    try:
+        while not handoff.a_takeover_waits_in(place):
+            bell.wait(None)
+        handoff.take_the_takeover(place)
+    finally:
+        bell.close()
