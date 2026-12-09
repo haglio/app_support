@@ -97,6 +97,10 @@ class ListeningBell:
                                               name=f"bell {Path(path).name}")
             self._listener.start()
 
+    @property
+    def hears(self) -> bool:
+        return bool(self._handle)
+
     def wait(self, timeout: float | None) -> bool:
         rang = self._rung.wait(timeout)
         self._rung.clear()
