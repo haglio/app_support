@@ -544,3 +544,13 @@ def test_an_inbox_left_without_a_bell_of_its_own_reads_its_file_each_time_instea
         inbox.close()
         for bell in others:
             bell.close()
+
+
+def test_an_inbox_takes_its_commands_the_way_each_take_asks(tmp_path: Path):
+    path = tmp_path / "cmd.txt"
+    append_command(path, "Play_file Made Up.mp4")
+    inbox = CommandInbox(path)
+    try:
+        assert inbox.take(uppercase=False) == ["Play_file Made Up.mp4"]
+    finally:
+        inbox.close()
