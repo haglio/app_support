@@ -181,7 +181,7 @@ def what_differs(found: win32.Shortcut, wanted: win32.Shortcut) -> list[str]:
     for field in dataclasses.fields(win32.Shortcut):
         have, want = getattr(found, field.name), getattr(wanted, field.name)
         if _comparable(field.name, have) != _comparable(field.name, want):
-            differences.append(f"{field.name}: {_spelled(have)} instead of {_spelled(want)}")
+            differences.append(f"{field.name}: {spelled(have)} instead of {spelled(want)}")
     return differences
 
 
@@ -193,7 +193,7 @@ def _comparable(field: str, value):
     return value
 
 
-def _spelled(value) -> str:
+def spelled(value) -> str:
     return "nothing" if value in (None, "") else str(value)
 
 
