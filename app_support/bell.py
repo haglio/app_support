@@ -21,6 +21,12 @@ _kernel32.SetEvent.argtypes = [ctypes.wintypes.HANDLE]
 _kernel32.WaitForSingleObject.argtypes = [ctypes.wintypes.HANDLE, ctypes.wintypes.DWORD]
 _kernel32.WaitForSingleObject.restype = ctypes.wintypes.DWORD
 _kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+_kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
+_kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
+_kernel32.WaitForMultipleObjects.restype = ctypes.wintypes.DWORD
+_kernel32.WaitForMultipleObjects.argtypes = [ctypes.wintypes.DWORD, ctypes.c_void_p, ctypes.wintypes.BOOL,
+                                             ctypes.wintypes.DWORD]
+_SYNCHRONIZE = 0x00100000
 
 EVENT_MODIFY_STATE = 0x0002
 ERROR_ALREADY_EXISTS = 183
@@ -134,3 +140,25 @@ class PublishedFile[T]:
 
     def close(self) -> None:
         self._bell.close()
+
+
+class Wakeup:
+    def __init__(self) -> None:
+        self._handle = _kernel32.CreateEventW(None, False, False, None)
+
+    def ring(self) -> None:
+        _kernel32.SetEvent(self._handle)
+
+    def close(self) -> None:
+        _kernel32.CloseHandle(self._handle)
+
+    def wait_for_a_ring_or_the_end_of(self, pid: int | None) -> bool:
+        process = _kernel32.OpenProcess(_SYNCHRONIZE, False, pid) if pid else None
+        try:
+            handles = ((ctypes.wintypes.HANDLE * 2)(self._handle, process) if process
+                       else (ctypes.wintypes.HANDLE * 1)(self._handle))
+            woke = _kernel32.WaitForMultipleObjects(len(handles), handles, False, INFINITE)
+        finally:
+            if process:
+                _kernel32.CloseHandle(process)
+        return woke == WAIT_OBJECT_0 + 1

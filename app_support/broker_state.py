@@ -1,31 +1,17 @@
 from __future__ import annotations
 
-import ctypes
-import ctypes.wintypes
 import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .bell import INFINITE, WAIT_OBJECT_0, PublishedFile
+from .bell import PublishedFile, Wakeup
 from .file_channel import publish_whole
 from .osr2_device import Osr2Mode, Osr2Trouble
 from .processes import is_running
 from .state_files import BROKER_STATE
-from .win32_loader import WIN32_AVAILABLE, load_dll
-
-_kernel32 = load_dll("kernel32", use_last_error=True)
-_kernel32.CreateEventW.restype = ctypes.wintypes.HANDLE
-_kernel32.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.wintypes.BOOL, ctypes.wintypes.BOOL,
-                                   ctypes.wintypes.LPCWSTR]
-_kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
-_kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
-_kernel32.SetEvent.argtypes = [ctypes.wintypes.HANDLE]
-_kernel32.WaitForMultipleObjects.restype = ctypes.wintypes.DWORD
-_kernel32.WaitForMultipleObjects.argtypes = [ctypes.wintypes.DWORD, ctypes.c_void_p, ctypes.wintypes.BOOL,
-                                             ctypes.wintypes.DWORD]
-_kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+from .win32_loader import WIN32_AVAILABLE
 
 
 @dataclass(frozen=True)
@@ -74,7 +60,6 @@ def trouble(state_dir: Path) -> Osr2Trouble | None:
     return None if state is None else state.trouble
 
 
-_SYNCHRONIZE = 0x00100000
 
 
 class BrokerStateFile:
@@ -82,7 +67,7 @@ class BrokerStateFile:
         self._path = path
         self._on_news = on_news
         self._closing = False
-        self._news = _kernel32.CreateEventW(None, False, False, None) if WIN32_AVAILABLE else None
+        self._news = Wakeup() if WIN32_AVAILABLE else None
         self._said = PublishedFile(path, read, on_news=self._heard)
         self.latest: BrokerState | None = self._said.latest
         self._ending = None
@@ -94,7 +79,7 @@ class BrokerStateFile:
     def _heard(self) -> None:
         self._update(self._said.latest)
         if self._news:
-            _kernel32.SetEvent(self._news)
+            self._news.ring()
 
     def _update(self, state: BrokerState | None) -> None:
         self.latest = state
@@ -104,15 +89,8 @@ class BrokerStateFile:
     def _wait_for_the_broker_to_end(self) -> None:
         while not self._closing:
             state = self.latest
-            broker = _kernel32.OpenProcess(_SYNCHRONIZE, False, state.pid) if state else None
-            try:
-                handles = (ctypes.wintypes.HANDLE * 2)(self._news, broker) if broker else \
-                    (ctypes.wintypes.HANDLE * 1)(self._news)
-                woke = _kernel32.WaitForMultipleObjects(len(handles), handles, False, INFINITE)
-            finally:
-                if broker:
-                    _kernel32.CloseHandle(broker)
-            if woke == WAIT_OBJECT_0 + 1 and not self._closing:
+            ended = self._news.wait_for_a_ring_or_the_end_of(state.pid if state else None)
+            if ended and not self._closing:
                 self._update(read(self._path))
 
     def close(self) -> None:
@@ -120,8 +98,8 @@ class BrokerStateFile:
         if not self._news:
             return
         self._closing = True
-        _kernel32.SetEvent(self._news)
+        self._news.ring()
         if self._ending is not None:
             self._ending.join()
-        _kernel32.CloseHandle(self._news)
+        self._news.close()
         self._news = None
