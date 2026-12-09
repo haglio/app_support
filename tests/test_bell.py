@@ -4,7 +4,7 @@ import threading
 from pathlib import Path
 
 from app_support.bell import LISTENERS_PER_PATH, ListeningBell, PublishedFile, bell_name, ring
-from app_support.file_channel import publish_whole
+from app_support.file_channel import append_command, publish_whole
 
 
 def test_every_writer_names_the_bell_the_same_way_whatever_its_slashes_and_case():
@@ -57,6 +57,16 @@ def test_a_file_published_whole_rings_its_bell(tmp_path):
     bell = ListeningBell(path)
     try:
         assert publish_whole(path, "playing=1\n") is True
+        assert bell.wait(None) is True
+    finally:
+        bell.close()
+
+
+def test_a_command_sent_to_a_file_rings_its_bell(tmp_path):
+    path = tmp_path / "cmd.txt"
+    bell = ListeningBell(path)
+    try:
+        assert append_command(path, "PARK") is True
         assert bell.wait(None) is True
     finally:
         bell.close()

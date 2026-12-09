@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 
-from .bell import ring
+from .bell import ListeningBell, ring
 from .file_held_alone import opened_alone
 
 _ATTEMPTS_WHILE_HELD = 5
@@ -110,6 +110,7 @@ class _WaitingVerb:
         except OSError:
             _log_the_loss(self.path, self.line)
             return _Try.LOST
+        ring(self.path)
         return _Try.WRITTEN
 
 
@@ -235,6 +236,25 @@ def consume_command_file(
         if logger is not None:
             logger.exception("Failed to consume command file %s", path)
         return []
+
+
+class CommandInbox:
+    def __init__(self, path: Path, *, consume: Callable[..., list[str]] = consume_command_file,
+                 on_news: Callable[[], None] | None = None, **how) -> None:
+        self._path = path
+        self._consume = consume
+        self._how = how
+        self._bell = ListeningBell(path, on_ring=on_news)
+        self._unread = True
+
+    def take(self) -> list[str]:
+        if not (self._unread or self._bell.wait(0) or not self._bell.hears):
+            return []
+        self._unread = False
+        return self._consume(self._path, **self._how)
+
+    def close(self) -> None:
+        self._bell.close()
 
 
 def read_flag(path: Path, *, default: bool, logger: logging.Logger | None = None) -> bool:

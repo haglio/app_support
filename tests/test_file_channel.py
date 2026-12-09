@@ -9,7 +9,9 @@ from unittest.mock import call, patch
 import pytest
 
 from app_support import file_channel
+from app_support.bell import LISTENERS_PER_PATH, ListeningBell
 from app_support.file_channel import (
+    CommandInbox,
     VerbSender,
     append_command,
     consume_command_file,
@@ -485,3 +487,60 @@ def test_a_queue_a_writer_holds_this_instant_is_left_intact_for_the_next_drain(t
         assert consume_command_file(path) == []
 
     assert consume_command_file(path) == ["NEXT"]
+
+
+def _counting_consume(taken: list[Path]):
+    def consume(path: Path, **how) -> list[str]:
+        taken.append(path)
+        return consume_command_file(path, **how)
+    return consume
+
+
+def test_an_inbox_takes_the_commands_sent_before_it_was_opened(tmp_path: Path):
+    path = tmp_path / "cmd.txt"
+    append_command(path, "park")
+    inbox = CommandInbox(path)
+    try:
+        assert inbox.take() == ["PARK"]
+    finally:
+        inbox.close()
+
+
+def test_an_inbox_nobody_has_written_to_since_does_not_read_its_file_again(tmp_path: Path):
+    path, taken = tmp_path / "cmd.txt", []
+    inbox = CommandInbox(path, consume=_counting_consume(taken))
+    try:
+        for _ in range(5):
+            inbox.take()
+
+        assert taken == [path]
+    finally:
+        inbox.close()
+
+
+def test_an_inbox_takes_a_command_the_moment_its_sender_says_so(tmp_path: Path):
+    path, rung = tmp_path / "cmd.txt", threading.Event()
+    inbox = CommandInbox(path, on_news=rung.set)
+    try:
+        inbox.take()
+        append_command(path, "resume")
+        rung.wait()
+
+        assert inbox.take() == ["RESUME"]
+    finally:
+        inbox.close()
+
+
+def test_an_inbox_left_without_a_bell_of_its_own_reads_its_file_each_time_instead(tmp_path: Path):
+    path = tmp_path / "cmd.txt"
+    others = [ListeningBell(path) for _ in range(LISTENERS_PER_PATH)]
+    inbox = CommandInbox(path)
+    try:
+        inbox.take()
+        (path).write_text("park\n", encoding="utf-8")
+
+        assert inbox.take() == ["PARK"]
+    finally:
+        inbox.close()
+        for bell in others:
+            bell.close()
