@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from app_support.copied import CHECK_MARK, CHECK_MARK_SHOWN_MS
 from app_support.work_on_this import WorkOnThis
 
 TITLE, MESSAGE = "HAGLIO_ALERT_TITLE", "HAGLIO_ALERT_MESSAGE"
@@ -14,9 +15,9 @@ APP_ICON, APP_ID = "HAGLIO_ALERT_APP_ICON", "HAGLIO_ALERT_APP_ID"
 WORK_ON_THIS_LINK, WORK_ON_THIS_FOLDER = "HAGLIO_ALERT_WORK_ON_THIS", "HAGLIO_ALERT_WORK_ON_THIS_FOLDER"
 TITLE_MARK, MESSAGE_MARK, FOLDER_MARK = "HAGLIO-ALERT-TITLE", "HAGLIO-ALERT-MESSAGE", "HAGLIO-ALERT-FOLDER"
 COPY = "Copy error message"
-COPIED = "Copied"
+COPIED = CHECK_MARK
 COPY_TIP = "Copies this window's title and message, ready to paste"
-COPIED_SHOWN_MS = 2000
+COPIED_SHOWN_MS = CHECK_MARK_SHOWN_MS
 WORK_ON_THIS = "Work on this"
 WORK_ON_THIS_TIP = "Opens a new session in Claude Desktop with what to look into typed in, ready to send"
 
@@ -30,7 +31,8 @@ def taskbar_identity(app: str) -> str:
     return f"Haglio.Alert.{hashlib.sha256(app.encode('utf-8')).hexdigest()[:16]}"
 
 
-SCRIPT = f"""\
+def script(copied: str, copied_shown_ms: int) -> str:
+    return f"""\
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -87,14 +89,14 @@ $copy.Text = '{COPY}'
 $copy.MinimumSize = $copy.GetPreferredSize([System.Drawing.Size]::Empty)
 (New-Object System.Windows.Forms.ToolTip).SetToolTip($copy, "{COPY_TIP}")
 $back = New-Object System.Windows.Forms.Timer
-$back.Interval = {COPIED_SHOWN_MS}
+$back.Interval = {copied_shown_ms}
 $back.Add_Tick({{
   $back.Stop()
   $copy.Text = '{COPY}'
 }})
 $copy.Add_Click({{
   [System.Windows.Forms.Clipboard]::SetText($title + "`r`n`r`n" + $message)
-  $copy.Text = '{COPIED}'
+  $copy.Text = '{copied}'
   $back.Stop()
   $back.Start()
 }})
@@ -127,9 +129,13 @@ $form.Opacity = 1
 
 
 
-ENCODED = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
-COMMAND = ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-           "-EncodedCommand", ENCODED)
+def command(script: str) -> tuple[str, ...]:
+    return ("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode("ascii"))
+
+
+SCRIPT = script(COPIED, COPIED_SHOWN_MS)
+COMMAND = command(SCRIPT)
 
 
 def link_filled_in_by_the_window(app: str) -> str:

@@ -214,6 +214,21 @@ class TestTheFilesOnDisk:
 
         assert launcher.differences(checkout) == []
 
+    def test_a_launcher_whose_error_box_said_copied_for_two_seconds_passes_until_its_app_renders_again(
+            self, tmp_path: Path):
+        checkout = _checkout(tmp_path, NOTED)
+        launcher.write(checkout)
+        (spec,) = launcher.launchers(checkout)
+        rendered = checkout / spec.file
+        said = rendered.read_text(encoding="utf-8")
+        new_box = subprocess.list2cmdline(copyable_alert.COMMAND)
+        old_box = subprocess.list2cmdline(copyable_alert.command(copyable_alert.script("Copied", 2000)))
+        assert new_box in said
+        assert old_box != new_box
+        rendered.write_text(said.replace(new_box, old_box), encoding="utf-8")
+
+        assert launcher.differences(checkout) == []
+
     def test_a_launcher_whose_error_box_has_no_copy_is_named(self, tmp_path: Path):
         checkout = _checkout(tmp_path, MINIMAL)
         launcher.write(checkout)
