@@ -4,7 +4,7 @@ import ctypes
 from typing import NamedTuple
 
 _FILETIME_TICKS_A_SECOND = 10_000_000
-_KERNEL32_KEEPING_THE_LOCK = ctypes.PyDLL("kernel32")
+_KERNEL32_KEEPING_THE_LOCK = ctypes.PyDLL("kernel32") if hasattr(ctypes, "WinDLL") else None
 
 
 class ComputerSeconds(NamedTuple):
