@@ -308,6 +308,23 @@ class TestAMacApp:
         assert machine.ran == [("merge",)]
 
 
+class TestAnIphoneApp:
+    DECLARED = TestAMacApp.DECLARED + 'iphone-app = { installed-by = "install.sh" }\n'
+    UPKEEP = {production_update.UPKEEP_MARK: "1"}
+
+    def test_a_shipped_change_is_installed_onto_the_iphone_after_the_mac_app(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        before = machine.head(checkout)
+        target = machine.ship(checkout, {"feature.txt": "new\n"})
+
+        outcome = machine.bring_up(checkout, platform="darwin")
+
+        assert machine.ran == [("merge",), ("install", "install_mac.sh", checkout.name, self.UPKEEP),
+                               ("install", "install.sh", checkout.name, self.UPKEEP)]
+        assert outcome.said == (f"moved from {before[:8]} to {target[:8]}; installed its Mac app; "
+                                "installed its iPhone app")
+
+
 class TestSayingHowFarAnUpdateHasGot:
     @staticmethod
     def watched(machine, checkout, seen):
@@ -848,6 +865,15 @@ class TestTheDeclaration:
             pins() + f"\n[tool.haglio.production]\nmac-app = {named}\n", encoding="utf-8")
 
         with pytest.raises(production_update.ProductionSpecError, match="mac-app"):
+            production_update.declared(tmp_path)
+
+    @pytest.mark.parametrize("named", ['"install.sh"', '{ installed-by = "../install.sh" }',
+                                       '{ path = "~/Example.app", installed-by = "install.sh" }'])
+    def test_an_iphone_app_names_only_the_script_in_the_checkout_that_installs_it(self, tmp_path, named):
+        (tmp_path / "pyproject.toml").write_text(
+            pins() + f"\n[tool.haglio.production]\niphone-app = {named}\n", encoding="utf-8")
+
+        with pytest.raises(production_update.ProductionSpecError, match="iphone-app"):
             production_update.declared(tmp_path)
 
     def test_a_folder_with_no_pyproject_declares_nothing(self, tmp_path):
