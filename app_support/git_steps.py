@@ -16,7 +16,9 @@ Run = Callable[..., str]
 
 
 class StepFailed(Exception):
-    pass
+    def __init__(self, said: str, *, exit_status: int | None = None):
+        super().__init__(said)
+        self.exit_status = exit_status
 
 
 def run(arguments: Sequence[str], *, cwd: Path | None = None, timeout: float = GIT_TIMEOUT_S,
@@ -31,7 +33,8 @@ def run(arguments: Sequence[str], *, cwd: Path | None = None, timeout: float = G
         raise StepFailed(f"{_step(arguments)} could not start: {cannot}") from None
     if finished.returncode != 0:
         said = " / ".join(_why_it_failed(_what_it_printed(finished)))
-        raise StepFailed(f"{_step(arguments)} said: {said or f'exit status {finished.returncode}'}")
+        raise StepFailed(f"{_step(arguments)} said: {said or f'exit status {finished.returncode}'}",
+                         exit_status=finished.returncode)
     return finished.stdout
 
 
