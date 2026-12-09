@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import concurrent.futures
+import contextlib
 import ctypes
 import subprocess
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from ctypes import wintypes
 
 from app_support import processes
@@ -41,6 +43,7 @@ class DesktopOfItsOwn:
                                                 wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID]
         self._user32.CreateDesktopW.restype = wintypes.HANDLE
         self._user32.CloseDesktop.argtypes = [wintypes.HANDLE]
+        self._user32.SetThreadDesktop.argtypes = [wintypes.HANDLE]
         self._kernel32.CreateProcessW.argtypes = [
             wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.LPVOID, wintypes.LPVOID, wintypes.BOOL,
             wintypes.DWORD, wintypes.LPVOID, wintypes.LPCWSTR, ctypes.POINTER(StartupInfo),
@@ -76,6 +79,19 @@ class DesktopOfItsOwn:
             raise ctypes.WinError(ctypes.get_last_error())
         self._started.append(started)
         return started.dwProcessId
+
+    @contextlib.contextmanager
+    def a_thread_on_it(self) -> Iterator[Callable]:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as thread:
+            def on_it(call, *args):
+                return thread.submit(call, *args).result()
+
+            on_it(self._move_onto_it)
+            yield on_it
+
+    def _move_onto_it(self) -> None:
+        if not self._user32.SetThreadDesktop(self._handle):
+            raise ctypes.WinError(ctypes.get_last_error())
 
     def ended_within(self, pid: int, seconds: float) -> bool:
         started = next(each for each in self._started if each.dwProcessId == pid)
