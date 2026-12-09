@@ -16,6 +16,7 @@ from app_support.broker_state import (
 )
 from app_support.osr2_device import Osr2Mode, Osr2Trouble
 from app_support.state_files import BROKER_STATE
+from app_support.testing import a_broker_says
 
 
 def test_what_the_broker_publishes_is_what_an_app_reads(tmp_path):
@@ -86,3 +87,9 @@ def test_an_app_asking_once_gets_the_brokers_word_from_the_state_folder(tmp_path
 
 def test_with_no_broker_the_osr2_reads_as_off_and_the_broker_as_stopped(tmp_path):
     assert (running(tmp_path), mode(tmp_path), trouble(tmp_path)) == (False, Osr2Mode.OFF, None)
+
+
+def test_a_test_can_stand_in_for_a_running_broker_in_one_line(tmp_path):
+    a_broker_says(tmp_path, Osr2Mode.CONTROLLED)
+
+    assert (running(tmp_path), mode(tmp_path), trouble(tmp_path)) == (True, Osr2Mode.CONTROLLED, None)
