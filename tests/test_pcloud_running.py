@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app_support.pcloud import running
 from app_support.pcloud.running import Pcloud, bring_up_pcloud, look_in_a_child
 
@@ -201,3 +203,46 @@ def test_a_link_into_the_pcloud_drive_is_followed_without_looking_inside_the_dri
 
     assert running.where_its_links_lead(link / "flat", stop_at=[Path("P:/")]) == Path("P:/library/videos/flat")
     assert not [place for place in looked_at if place.drive == "P:"]
+
+
+def test_work_done_while_pcloud_is_stopped_happens_between_its_end_and_its_start(monkeypatch, tmp_path):
+    events: list[str] = []
+    monkeypatch.setattr(running.processes, "running", lambda: [A_RUNNING_PCLOUD])
+    monkeypatch.setattr(running.processes, "terminate", lambda pid: events.append("ended") or True)
+    monkeypatch.setattr(running.processes, "wait_for_end", lambda pid: True)
+
+    with Pcloud(tmp_path / "pCloud.exe", popen=lambda *a, **k: events.append("started")).stopped():
+        events.append("work")
+
+    assert events == ["ended", "work", "started"]
+
+
+def test_pcloud_that_is_not_running_cannot_be_stopped_for_work(monkeypatch, tmp_path):
+    monkeypatch.setattr(running.processes, "running", list)
+    started = Started()
+
+    with pytest.raises(RuntimeError, match="not running"), Pcloud(tmp_path / "pCloud.exe", popen=started).stopped():
+        pass
+
+    assert started.commands == []
+
+
+def test_a_wait_for_the_drive_ends_once_it_answers():
+    naps: list[float] = []
+
+    assert running.wait_for_the_drive(cancelled=lambda: False, look=looks_answering(False, True),
+                                      drives=[Path("P:/")], sleep=naps.append)
+    assert len(naps) == 1
+
+
+def test_pcloud_that_windows_will_not_end_is_neither_waited_for_nor_started_again(monkeypatch, tmp_path):
+    events: list[str] = []
+    monkeypatch.setattr(running.processes, "running", lambda: [A_RUNNING_PCLOUD])
+    monkeypatch.setattr(running.processes, "terminate", lambda pid: False)
+    monkeypatch.setattr(running.processes, "wait_for_end", lambda pid: events.append("waited") or True)
+
+    with pytest.raises(RuntimeError, match="could not be stopped"), \
+            Pcloud(tmp_path / "pCloud.exe", popen=lambda *a, **k: events.append("started")).stopped():
+        events.append("work")
+
+    assert events == []

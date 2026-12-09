@@ -4,7 +4,8 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Protocol
 
@@ -32,9 +33,9 @@ THE_INTERPRETER_ITSELF = str(Path(sys.base_prefix, "python.exe"))
 
 
 class Pcloud:
-    def __init__(self, exe: Path = PCLOUD_EXE, *, popen: Callable[..., object] = subprocess.Popen) -> None:
+    def __init__(self, exe: Path = PCLOUD_EXE, *, popen: Callable[..., object] | None = None) -> None:
         self._exe = exe
-        self._popen = popen
+        self._popen = subprocess.Popen if popen is None else popen
 
     def installed(self) -> bool:
         return self._exe.is_file()
@@ -46,10 +47,21 @@ class Pcloud:
         self._popen(["explorer.exe", str(self._exe)], **hidden_subprocess_kwargs())
 
     def restart(self) -> None:
+        with self.stopped():
+            pass
+
+    @contextmanager
+    def stopped(self) -> Iterator[None]:
         pid = self._pid()
-        if pid is not None and processes.terminate(pid):
-            processes.wait_for_end(pid)
-        self.start()
+        if pid is None:
+            raise RuntimeError("pCloud is not running")
+        if not processes.terminate(pid):
+            raise RuntimeError("pCloud could not be stopped")
+        processes.wait_for_end(pid)
+        try:
+            yield
+        finally:
+            self.start()
 
     def _pid(self) -> int | None:
         return next((process.pid for process in processes.running()
@@ -82,10 +94,11 @@ def where_its_links_lead(folder: Path, *, stop_at: Sequence[Path]) -> Path:
 def bring_up_pcloud(
         folders: Sequence[Path], *, on_starting: Callable[[], object], log: Callable[..., object],
         cancelled: Callable[[], bool], app: PcloudApp | None = None, look: Look = look_in_a_child,
-        drives: Sequence[Path] = where_pcloud_drive_shows_pcloud(),
+        drives: Sequence[Path] | None = None,
         leads_to: Callable[..., Path] = where_its_links_lead,
         sleep: Callable[[float], None] = time.sleep) -> bool:
     app = Pcloud() if app is None else app
+    drives = where_pcloud_drive_shows_pcloud() if drives is None else drives
     on_the_drive = [folder for folder in folders if _on_one_of(leads_to(folder, stop_at=drives), drives)]
     if not on_the_drive or not app.installed():
         return True
@@ -100,9 +113,18 @@ def bring_up_pcloud(
     elif not app.running():
         log("pCloud is not running; starting it")
         app.start()
+    if not wait_for_the_drive(cancelled=cancelled, look=look, drives=the_drive, sleep=sleep):
+        return False
+    log("The pCloud drive answered at %s", the_drive[0])
+    return True
+
+
+def wait_for_the_drive(*, cancelled: Callable[[], bool], look: Look = look_in_a_child,
+                       drives: Sequence[Path] | None = None,
+                       sleep: Callable[[float], None] = time.sleep) -> bool:
+    the_drive = (where_pcloud_drive_shows_pcloud() if drives is None else drives)[:1]
     while not look(the_drive, ANSWER_WITHIN_S):
         if cancelled():
             return False
         sleep(ASK_THE_DRIVE_EVERY_S)
-    log("The pCloud drive answered at %s", the_drive[0])
     return True
