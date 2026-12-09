@@ -1,0 +1,203 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app_support.pcloud import running
+from app_support.pcloud.running import Pcloud, bring_up_pcloud, look_in_a_child
+
+
+class FakePcloud:
+    def __init__(self, *, installed: bool = True, running: bool = True) -> None:
+        self._installed = installed
+        self.running_now = running
+        self.what_happened: list[str] = []
+
+    def installed(self) -> bool:
+        return self._installed
+
+    def running(self) -> bool:
+        return self.running_now
+
+    def start(self) -> None:
+        self.what_happened.append("start")
+        self.running_now = True
+
+    def restart(self) -> None:
+        self.what_happened.append("restart")
+
+
+ON_THE_DRIVE = Path("P:/library/videos")
+A_RUNNING_PCLOUD = running.processes.Process(pid=7, ppid=1, started=0.0, name="pCloud.exe", exe="", cmdline="")
+
+
+def test_folders_that_answer_leave_pcloud_alone():
+    pcloud = FakePcloud()
+    said: list[str] = []
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=lambda folders, budget_s: True,
+                           on_starting=lambda: said.append("starting"), log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
+
+    assert pcloud.what_happened == []
+    assert said == []
+
+
+def looks_answering(*answers: bool | None):
+    left = list(answers)
+
+    def look(folders, budget_s):
+        return left.pop(0) if len(left) > 1 else left[0]
+    return look
+
+
+def test_a_stopped_pcloud_is_started_and_waited_for_until_its_drive_answers():
+    pcloud = FakePcloud(running=False)
+    said: list[str] = []
+    naps: list[float] = []
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False, False, False, True),
+                           on_starting=lambda: said.append("starting"), log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=naps.append)
+
+    assert pcloud.what_happened == ["start"]
+    assert said == ["starting"]
+    assert len(naps) == 1
+
+
+def test_a_pcloud_still_coming_up_is_waited_for_without_starting_a_second_one():
+    pcloud = FakePcloud(running=True)
+    said: list[str] = []
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False, False, True),
+                           on_starting=lambda: said.append("starting"), log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+
+    assert pcloud.what_happened == []
+    assert said == ["starting"]
+
+
+def test_a_drive_that_does_not_answer_in_time_has_pcloud_restarted():
+    pcloud = FakePcloud(running=True)
+    said: list[str] = []
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(None, False, True),
+                           on_starting=lambda: said.append("starting"), log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+
+    assert pcloud.what_happened == ["restart"]
+    assert said == ["starting"]
+
+
+def test_a_folder_missing_from_a_drive_that_answers_is_left_for_the_app_to_report():
+    pcloud = FakePcloud(running=True)
+    said: list[str] = []
+    looked_at: list[list[Path]] = []
+
+    def look(folders, budget_s):
+        looked_at.append(list(folders))
+        return folders == [Path("P:/")]
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=look,
+                           on_starting=lambda: said.append("starting"), log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+
+    assert pcloud.what_happened == []
+    assert said == []
+
+
+def test_a_cancel_ends_the_wait():
+    pcloud = FakePcloud(running=False)
+
+    assert not bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False),
+                               on_starting=lambda: None, log=print,
+                               cancelled=lambda: True, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+
+
+def test_a_computer_without_pcloud_is_left_for_the_app_to_report():
+    pcloud = FakePcloud(installed=False, running=False)
+
+    assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False),
+                           on_starting=lambda: None, log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+
+    assert pcloud.what_happened == []
+
+
+def test_folders_off_the_pcloud_drive_are_never_looked_at():
+    def look(folders, budget_s):
+        raise AssertionError("looked")
+
+    assert bring_up_pcloud([Path("C:/elsewhere")], app=FakePcloud(), look=look,
+                           on_starting=lambda: None, log=print,
+                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
+
+
+def test_a_look_in_a_child_says_whether_every_folder_is_there(tmp_path):
+    there = tmp_path / "there"
+    there.mkdir()
+
+    assert look_in_a_child([there], 30.0) is True
+    assert look_in_a_child([there, tmp_path / "gone"], 30.0) is False
+
+
+def test_a_look_that_never_answers_says_so():
+    assert look_in_a_child([Path(".")], 0.5, look="import time; time.sleep(30)") is None
+
+
+class Started:
+    def __init__(self) -> None:
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command, **kwargs):
+        self.commands.append(command)
+
+
+def test_pcloud_is_running_while_its_program_is(monkeypatch):
+    monkeypatch.setattr(running.processes, "running",
+                        lambda: [A_RUNNING_PCLOUD])
+
+    assert Pcloud(Path("nowhere/pCloud.exe")).running()
+
+
+def test_pcloud_is_started_through_explorer_so_it_runs_as_its_user(tmp_path):
+    exe = tmp_path / "pCloud.exe"
+    exe.write_bytes(b"")
+    started = Started()
+
+    Pcloud(exe, popen=started).start()
+
+    assert started.commands == [["explorer.exe", str(exe)]]
+
+
+def test_a_restart_ends_the_running_pcloud_before_starting_it_again(monkeypatch, tmp_path):
+    ended: list[int] = []
+    monkeypatch.setattr(running.processes, "running",
+                        lambda: [A_RUNNING_PCLOUD])
+    monkeypatch.setattr(running.processes, "terminate", lambda pid: ended.append(pid) or True)
+    monkeypatch.setattr(running.processes, "wait_for_end", lambda pid: True)
+    started = Started()
+
+    Pcloud(tmp_path / "pCloud.exe", popen=started).restart()
+
+    assert ended == [7]
+    assert len(started.commands) == 1
+
+
+def test_pcloud_is_installed_only_where_its_program_is(tmp_path):
+    assert not Pcloud(tmp_path / "pCloud.exe").installed()
+
+
+def test_a_link_into_the_pcloud_drive_is_followed_without_looking_inside_the_drive(tmp_path, monkeypatch):
+    link = tmp_path / "videos"
+    looked_at: list[Path] = []
+
+    def is_a_link(place):
+        looked_at.append(Path(place))
+        return Path(place) == link
+
+    monkeypatch.setattr(running.os.path, "isjunction", is_a_link)
+    monkeypatch.setattr(running.os.path, "islink", lambda place: False)
+    monkeypatch.setattr(running.os, "readlink", lambda place: "P:/library/videos")
+
+    assert running.where_its_links_lead(link / "flat", stop_at=[Path("P:/")]) == Path("P:/library/videos/flat")
+    assert not [place for place in looked_at if place.drive == "P:"]
