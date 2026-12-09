@@ -48,6 +48,7 @@ LOG_NAME = "production_update.log"
 STATUS_NAME = "production_update.json"
 A_RECORD_WAITS_OUT_AN_ABANDONED_LOCK_S = json_store.STALE_S + json_store.WAIT_S
 UPKEEP_MARK = "HAGLIO_UPKEEP"
+TRY_LATER = 75
 SCHEDULED_WAIT_S = 30.0
 LAUNCH_WAIT_S = 15 * 60.0
 RETRY_FAILED_AFTER_S = 30 * 60.0
@@ -454,8 +455,13 @@ def _built_from(checkout: Path, app: BuiltApp) -> str | None:
 
 
 def _install(checkout: Path, app: BuiltApp, built_from: str, *, run: Run) -> str:
-    run([str(checkout / app.installed_by)], cwd=checkout, timeout=AN_APP_BUILD_GIVES_UP_AFTER_S,
-        env={UPKEEP_MARK: "1"})
+    try:
+        run([str(checkout / app.installed_by)], cwd=checkout, timeout=AN_APP_BUILD_GIVES_UP_AFTER_S,
+            env={UPKEEP_MARK: "1"})
+    except StepFailed as answered:
+        if answered.exit_status != TRY_LATER:
+            raise
+        return f"{app.called} waits for a later pass: {answered}"
     (checkout / ".git" / app.built_from_file).write_text(built_from + "\n", encoding="utf-8")
     return f"installed {app.called}"
 

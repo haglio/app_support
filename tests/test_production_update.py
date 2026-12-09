@@ -324,6 +324,21 @@ class TestAnIphoneApp:
         assert outcome.said == (f"moved from {before[:8]} to {target[:8]}; installed its Mac app; "
                                 "installed its iPhone app")
 
+    def test_an_install_that_asks_to_be_tried_later_is_no_failure_and_is_tried_on_the_next_pass(self, machine):
+        checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
+        machine.ship(checkout, {"feature.txt": "new\n"})
+        machine.installs_put_off = "The iPhone is locked."
+        put_off = machine.bring_up(checkout, platform="darwin")
+        machine.installs_put_off = None
+        machine.ran.clear()
+
+        again = machine.bring_up(checkout, platform="darwin")
+
+        assert not put_off.failed
+        assert put_off.said.endswith("; its iPhone app waits for a later pass: install.sh said: The iPhone is locked.")
+        assert machine.ran == [("install", "install.sh", checkout.name, self.UPKEEP)]
+        assert again.said == "installed its iPhone app"
+
 
 class TestSayingHowFarAnUpdateHasGot:
     @staticmethod

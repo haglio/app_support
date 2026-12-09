@@ -53,6 +53,7 @@ class Machine:
         self.github_down = False
         self.offline = False
         self.installs_fail = False
+        self.installs_put_off: str | None = None
 
     def checkout(self, name: str = "example", *, venv: bool = True, files: dict[str, str] | None = None) -> Path:
         origin = self.base / "origins" / f"{name}.git"
@@ -158,6 +159,9 @@ class Machine:
             self.ran.append(("install", Path(arguments[0]).name, Path(cwd).name, dict(env or {})))
             if self.installs_fail:
                 raise production_update.StepFailed(f"{arguments[0]} said: xcodebuild failed")
+            if self.installs_put_off and arguments[0].endswith("/install.sh"):
+                raise production_update.StepFailed(f"{Path(arguments[0]).name} said: {self.installs_put_off}",
+                                                   exit_status=production_update.TRY_LATER)
             return ""
         if "pip" in arguments:
             self.ran.append(("pip", *arguments[arguments.index("pip") + 1:]))
