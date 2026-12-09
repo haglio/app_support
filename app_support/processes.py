@@ -229,7 +229,7 @@ def exe_of(pid: int) -> str:
 
 def seconds_since_this_process_started(*, started: Callable[[int], int | None] = win32.process_started,
                                        now: Callable[[], float] = time.time) -> float:
-    return now() - (started(os.getpid()) - _UNIX_EPOCH_AS_FILETIME) / 10_000_000
+    return now() - _unix_seconds(started(os.getpid()))
 
 
 def terminate(pid: int) -> bool:
@@ -252,7 +252,11 @@ def _started(handle) -> float:
     if not _kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
                                      ctypes.byref(kernel), ctypes.byref(user)):
         return 0.0
-    return (created.value - _UNIX_EPOCH_AS_FILETIME) / 10_000_000
+    return _unix_seconds(created.value)
+
+
+def _unix_seconds(filetime: int) -> float:
+    return (filetime - _UNIX_EPOCH_AS_FILETIME) / 10_000_000
 
 
 def _exe(handle) -> str:
