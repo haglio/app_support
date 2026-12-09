@@ -81,6 +81,13 @@ More that every repo in the family needs, and used to keep its own copy of:
   changes. A pin is only ever corrected, since Windows lets no program pin,
   and what a person must unpin is named for one. `scheduled_tasks` is Task
   Scheduler underneath it, through Windows' own command-line tool.
+- **`mac_settings`** — the same for a Mac: a scheduled task that also says
+  `also-on-macos = true` runs there as a launch agent,
+  `~/Library/LaunchAgents/haglio.<name>.plist`, running its launcher's command
+  from the checkout every interval and at login, on the Python that wrote it.
+  `python -m app_support.mac_settings` names what differs; `--write` writes,
+  loads, reloads and removes agents to match. `macos` reads the Mac's process
+  table and takes the updater's turn there.
 - **`production_update`** — keeps every production checkout in the workspace at
   what has shipped: origin's default branch, or only the commit a file of the
   checkout's names (`[tool.haglio.production] commit-file`). The libraries go
@@ -91,6 +98,11 @@ More that every repo in the family needs, and used to keep its own copy of:
   (`[tool.haglio.production] also-runs`). A checkout whose repo's tests run from
   its venv says so (`tests-run-from-its-venv = true`) and is installed with its
   `dev` extra, so what those runs need reaches the venv with the commit naming it.
+  A checkout built into a Mac app says where the app is and which of its
+  scripts installs it there (`mac-app = { path, installed-by }`); on a Mac that
+  script runs after the code moves, never while a program runs from the app,
+  and again on any pass until the app is built from the commit the checkout
+  sits on (`.git/production-update.mac-app`).
   Nor does a checkout move to a commit
   whose app will not open while the checkout's git-ignored overlay lacks a key
   that commit's example documents (`[tool.haglio.opens-only-with] every-key-of`,
