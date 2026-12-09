@@ -102,7 +102,11 @@ More that every repo in the family needs, and used to keep its own copy of:
   scripts installs it there (`mac-app = { path, installed-by }`); on a Mac that
   script runs after the code moves, never while a program runs from the app,
   and again on any pass until the app is built from the commit the checkout
-  sits on (`.git/production-update.mac-app`).
+  sits on (`.git/production-update.mac-app`). A checkout installed onto an
+  iPhone names the script that does it (`iphone-app = { installed-by }`), run
+  the same way after the Mac app (`.git/production-update.iphone-app`); either
+  script may answer exit status 75 to be tried again on the next pass, which is
+  no failure (the phone missing, locked, or holding a preview not yet shipped).
   Nor does a checkout move to a commit
   whose app will not open while the checkout's git-ignored overlay lacks a key
   that commit's example documents (`[tool.haglio.opens-only-with] every-key-of`,
