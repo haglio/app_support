@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 import pytest
 
-from app_support import copyable_alert
+from app_support import copied, copyable_alert
 from app_support.threading_utils import wait_until
 from app_support.work_on_this import WorkOnThis
 
@@ -176,3 +176,12 @@ def test_a_taskbar_identity_is_the_same_for_one_app_and_differs_between_apps():
     assert copyable_alert.taskbar_identity("Example App") == copyable_alert.taskbar_identity("Example App")
     assert copyable_alert.taskbar_identity("Example App") != copyable_alert.taskbar_identity("Other App")
     assert len(copyable_alert.taskbar_identity("Example App" * 50)) <= 128
+
+
+def test_a_press_on_copy_turns_it_into_the_check_mark_every_copy_button_shows_for_about_a_second():
+    pressed = copyable_alert.SCRIPT.split("$copy.Add_Click(", 1)[1].split("})", 1)[0]
+    back = copyable_alert.SCRIPT.split("$back.Interval = ", 1)[1].splitlines()[0]
+
+    assert f"$copy.Text = '{copied.CHECK_MARK}'" in pressed
+    assert (copied.CHECK_MARK, back) == ("\N{CHECK MARK}", str(copied.CHECK_MARK_SHOWN_MS))
+    assert 800 <= copied.CHECK_MARK_SHOWN_MS <= 1200

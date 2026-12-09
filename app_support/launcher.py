@@ -958,8 +958,14 @@ End Sub
 
 
 
+_ERROR_BOX = _text(subprocess.list2cmdline(copyable_alert.COMMAND))
+_ERROR_BOX_BEFORE_THE_CHECK_MARK = _text(subprocess.list2cmdline(
+    copyable_alert.command(copyable_alert.script("Copied", 2000))))
+
+
 def _renderings(launcher: Launcher) -> set[str]:
-    return {render(launcher), render(launcher, before_decline=True)}
+    current = {render(launcher), render(launcher, before_decline=True)}
+    return current | {text.replace(_ERROR_BOX, _ERROR_BOX_BEFORE_THE_CHECK_MARK) for text in current}
 
 
 def differences(checkout: Path) -> list[str]:
