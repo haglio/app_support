@@ -4,6 +4,7 @@ import ctypes
 import ctypes.wintypes
 import re
 import threading
+import weakref
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -37,6 +38,8 @@ def bell_name(path: str | Path, listener: int = 0) -> str:
 
 
 def ring(path: str | Path) -> bool:
+    for bell in list(_LISTENING_HERE.get(bell_name(path), ())):
+        bell.ring_here()
     if not WIN32_AVAILABLE:
         return False
     heard = False
@@ -80,9 +83,14 @@ def _a_bell_of_its_own(path: str | Path):
     return None
 
 
+_LISTENING_HERE: dict[str, weakref.WeakSet[ListeningBell]] = {}
+
+
 class ListeningBell:
     def __init__(self, path: str | Path, *, on_ring: Callable[[], None] | None = None) -> None:
         self._rung = threading.Event()
+        self._name = bell_name(path)
+        _LISTENING_HERE.setdefault(self._name, weakref.WeakSet()).add(self)
         self._on_ring = on_ring
         self._closing = False
         self._handle = _a_bell_of_its_own(path) if WIN32_AVAILABLE else None
@@ -105,6 +113,7 @@ class ListeningBell:
         self._rung.set()
 
     def close(self) -> None:
+        _LISTENING_HERE.get(self._name, weakref.WeakSet()).discard(self)
         if not self._handle:
             return
         self._closing = True

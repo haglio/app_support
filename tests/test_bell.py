@@ -90,3 +90,15 @@ def test_a_published_file_is_read_once_at_the_start_and_once_for_each_news_of_it
         assert (published.latest, reads) == ("two\n", ["one\n", "two\n"])
     finally:
         published.close()
+
+
+def test_a_bell_in_the_ringing_process_has_heard_the_ring_by_the_time_ring_returns(tmp_path):
+    listener_may_go_on = threading.Event()
+    bell = ListeningBell(tmp_path / "cmd.txt", on_ring=listener_may_go_on.wait)
+    try:
+        ring(tmp_path / "cmd.txt")
+
+        assert bell.wait(0)
+    finally:
+        listener_may_go_on.set()
+        bell.close()
