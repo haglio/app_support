@@ -108,14 +108,15 @@ def hand_over(place: Path, *, pid: int, args: list[str]) -> None:
     ring(takeover)
 
 
-def hand_over_and_see_it_taken(place: Path, *, pid: int, args: list[str], within_s: float) -> bool:
+def hand_over_and_see_it_taken(place: Path, *, pid: int, args: list[str],
+                               within_s: float | None) -> bool:
     bell = ListeningBell(place / TAKEOVER)
     try:
         hand_over(place, pid=pid, args=args)
-        give_up_at = time.monotonic() + within_s
+        give_up_at = None if within_s is None else time.monotonic() + within_s
         while a_takeover_waits_in(place):
-            left = give_up_at - time.monotonic()
-            if left <= 0:
+            left = None if give_up_at is None else give_up_at - time.monotonic()
+            if left is not None and left <= 0:
                 return False
             bell.wait(left)
         return True
