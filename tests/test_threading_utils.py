@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app_support.threading_utils import start_daemon_thread, wait_until
+from app_support.threading_utils import start_daemon_thread, start_daemon_timer, wait_until
 
 
 def test_start_daemon_thread_starts_named_daemon_thread():
@@ -21,6 +21,25 @@ def test_start_daemon_thread_starts_named_daemon_thread():
     assert ran.is_set()
     assert thread.name == "demo-thread"
     assert thread.daemon is True
+
+
+def test_a_daemon_timer_runs_its_work_once_its_time_is_up_on_a_thread_that_never_holds_up_the_exit():
+    ran = threading.Event()
+
+    timer = start_daemon_timer(0.01, ran.set)
+
+    assert ran.wait()
+    assert timer.daemon
+
+
+def test_a_daemon_timer_cancelled_in_time_never_runs_its_work():
+    ran = threading.Event()
+
+    timer = start_daemon_timer(60.0, ran.set)
+    timer.cancel()
+    timer.join()
+
+    assert not ran.is_set()
 
 
 def test_start_daemon_thread_passes_args_to_target():

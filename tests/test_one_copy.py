@@ -13,7 +13,7 @@ from app_support.one_copy import NamedMemory, OneCopy
 MUTEX = "Global\\Example.Copy.0123456789ab"
 
 
-def _process(pid: int, *, ppid: int = 1, started: float = 100.0) -> processes.Process:
+def _process(pid: int, *, ppid: int = 1, started: int = 100) -> processes.Process:
     return processes.Process(pid=pid, ppid=ppid, started=started, name="example.exe", exe="", cmdline="")
 
 
@@ -23,11 +23,9 @@ class FakeMachine:
         self.me = me
         self.ended: list[int] = []
 
-    def running(self) -> list[processes.Process]:
-        return list(self.processes.values())
-
-    def started(self, pid: int) -> float:
-        return self.processes[pid].started
+    def started(self, pid: int) -> int | None:
+        found = self.processes.get(pid)
+        return found and found.started
 
     def end_tree(self, pid: int) -> list[int]:
         self.ended.append(pid)
@@ -67,9 +65,9 @@ def _copy(board: FakeBoard, machine: FakeMachine, mutexes: FakeMutexes) -> OneCo
 
 
 def test_the_copy_that_claims_is_the_one_another_copy_ends(board):
-    holder = FakeMachine(_process(7, started=100.0), me=7)
+    holder = FakeMachine(_process(7, started=100), me=7)
     _copy(board, holder, FakeMutexes()).claim()
-    newcomer = FakeMachine(_process(7, started=100.0), _process(8, started=200.0), me=8)
+    newcomer = FakeMachine(_process(7, started=100), _process(8, started=200), me=8)
 
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
 
@@ -78,8 +76,8 @@ def test_the_copy_that_claims_is_the_one_another_copy_ends(board):
 
 def test_a_copy_that_could_not_claim_leaves_the_holders_record_alone(board):
     _copy(board, FakeMachine(_process(7), me=7), FakeMutexes()).claim()
-    _copy(board, FakeMachine(_process(8, started=200.0), me=8), FakeMutexes(held=True)).claim()
-    newcomer = FakeMachine(_process(7), _process(9, started=300.0), me=9)
+    _copy(board, FakeMachine(_process(8, started=200), me=8), FakeMutexes(held=True)).claim()
+    newcomer = FakeMachine(_process(7), _process(9, started=300), me=9)
 
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
 
@@ -87,8 +85,8 @@ def test_a_copy_that_could_not_claim_leaves_the_holders_record_alone(board):
 
 
 def test_a_process_that_was_given_the_holders_number_after_it_ended_is_left_running(board):
-    _copy(board, FakeMachine(_process(7, started=100.0), me=7), FakeMutexes()).claim()
-    newcomer = FakeMachine(_process(7, started=150.0), _process(8, started=200.0), me=8)
+    _copy(board, FakeMachine(_process(7, started=100), me=7), FakeMutexes()).claim()
+    newcomer = FakeMachine(_process(7, started=150), _process(8, started=200), me=8)
 
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
 
@@ -105,7 +103,7 @@ def test_a_copy_never_ends_the_process_it_runs_in(board):
 
 
 def test_with_no_holder_recorded_nothing_is_ended(board):
-    newcomer = FakeMachine(_process(7), _process(8, started=200.0), me=8)
+    newcomer = FakeMachine(_process(7), _process(8, started=200), me=8)
 
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
 
