@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+
+from app_support.broker_state import BrokerState, BrokerStateFile, publish, read
+from app_support.osr2_device import Osr2Mode, Osr2Trouble
+
+
+def test_what_the_broker_publishes_is_what_an_app_reads(tmp_path):
+    path = tmp_path / "broker_state.json"
+    said = BrokerState(pid=os.getpid(), mode=Osr2Mode.AUTO, trouble=None)
+
+    publish(path, said)
+
+    assert read(path) == said
+
+
+def test_no_broker_has_said_anything_reads_as_no_broker(tmp_path):
+    assert read(tmp_path / "broker_state.json") is None
+
+
+def test_a_broker_whose_process_has_ended_reads_as_no_broker(tmp_path):
+    path = tmp_path / "broker_state.json"
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait()
+    publish(path, BrokerState(pid=ended.pid, mode=Osr2Mode.CONTROLLED, trouble=Osr2Trouble.NOT_FOUND))
+
+    assert read(path) is None
+
+
+def test_an_app_hears_the_broker_end_without_a_word_from_it(tmp_path):
+    path = tmp_path / "broker_state.json"
+    broker = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
+    publish(path, BrokerState(pid=broker.pid, mode=Osr2Mode.AUTO, trouble=None))
+    heard = threading.Event()
+    watched = BrokerStateFile(path, on_news=heard.set)
+    try:
+        assert watched.latest is not None
+
+        broker.stdin.close()
+
+        assert heard.wait()
+        assert watched.latest is None
+    finally:
+        watched.close()
+        broker.wait()
+
+
+def test_an_app_hears_what_the_broker_says_next(tmp_path):
+    path = tmp_path / "broker_state.json"
+    publish(path, BrokerState(pid=os.getpid(), mode=Osr2Mode.OFF, trouble=Osr2Trouble.NOT_FOUND))
+    heard = threading.Event()
+    watched = BrokerStateFile(path, on_news=heard.set)
+    try:
+        publish(path, BrokerState(pid=os.getpid(), mode=Osr2Mode.AUTO, trouble=None))
+
+        assert heard.wait()
+        assert watched.latest == BrokerState(pid=os.getpid(), mode=Osr2Mode.AUTO, trouble=None)
+    finally:
+        watched.close()
+
+
+def test_a_broker_counts_as_running_while_it_holds_the_port_or_finds_no_osr2():
+    assert BrokerState(pid=1, mode=Osr2Mode.OFF, trouble=None, connected=True).running
+    assert BrokerState(pid=1, mode=Osr2Mode.OFF, trouble=Osr2Trouble.NOT_FOUND, connected=False).running
+    assert not BrokerState(pid=1, mode=Osr2Mode.OFF, trouble=Osr2Trouble.NOT_ANSWERING, connected=False).running
