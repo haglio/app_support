@@ -7,7 +7,7 @@ import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 from eventually import eventually
@@ -1407,6 +1407,7 @@ class TestStartingAnAppAgainThroughItsLauncher:
         assert not started_too_early
         assert eventually(ran.exists, within_s=TO_START_S)
 
+    @windows_only
     def test_the_wait_runs_on_the_plain_interpreter_never_out_of_the_apps_venv(self, tmp_path):
         started = []
 
@@ -1434,4 +1435,5 @@ class TestThisCheckoutRunsTheUpdater:
         (started,) = launcher.launchers(self.CHECKOUT)
 
         assert started.venv == "own"
-        assert Path("app_support", ".venv", "Scripts", started.interpreter) == Path(production_update.UPDATER)
+        assert (PureWindowsPath("app_support", ".venv", "Scripts", started.interpreter)
+                == PureWindowsPath(production_update.UPDATER))

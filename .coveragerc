@@ -6,6 +6,8 @@ omit =
     tests/*
     # names that quiet the dead-code scan, not code that runs
     vulture_whitelist.py
+    # macOS's process table and file locks, which the Windows gate cannot run: the updater's tests run them on a Mac
+    app_support/macos.py
 relative_files = true
 
 [report]

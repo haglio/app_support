@@ -103,6 +103,9 @@ unread-constants = ["KEEP_OUT_OF_ALT_TAB_EVERY_S", "the_shape_shown_in"]
 # unit-tested, until the window is a module of its own that not-unit-tested names.
 [tool.haglio.coverage]
 max-pragmas = 4
+not-unit-tested = [
+    { path = "app_support/macos.py", because = "macOS's process table and file locks, which the Windows gate cannot run: the updater's tests run them on a Mac" },
+]
 
 [tool.pytest.ini_options]
 # A ceiling on a hang, not a performance budget. The slowest tests are the

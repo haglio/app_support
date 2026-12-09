@@ -5,6 +5,8 @@ import os
 from ctypes import wintypes
 from pathlib import Path
 
+from app_support import macos
+
 if os.name == "nt":
     import msvcrt
 
@@ -21,6 +23,8 @@ def _kernel32():
 
 
 def held_alone(path: Path) -> int:
+    if os.name != "nt":
+        return macos.lock_alone(path)
     handle = _kernel32().CreateFileW(str(path), _READ_AND_WRITE, _SHARED_WITH_NOBODY, None, _OPEN_ALWAYS,
                                      _NORMAL, None)
     if handle in (None, wintypes.HANDLE(-1).value):
@@ -29,6 +33,9 @@ def held_alone(path: Path) -> int:
 
 
 def let_go_of(handle: int) -> None:
+    if os.name != "nt":
+        os.close(handle)
+        return
     _kernel32().CloseHandle(handle)
 
 
