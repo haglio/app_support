@@ -40,8 +40,7 @@ class NamedMemory:
 
 @dataclass(frozen=True)
 class Machine:
-    running: Callable[[], list[processes.Process]] = processes.running
-    started: Callable[[int], float] = processes.started
+    started: Callable[[int], int | None] = win32.process_started
     end_tree: Callable[[int], list[int]] = processes.kill_process_tree
     me: int = field(default_factory=os.getpid)
 
@@ -49,7 +48,7 @@ class Machine:
 @dataclass(frozen=True)
 class _Holder:
     pid: int
-    started: float
+    started: int
 
 
 class OneCopy:
@@ -69,15 +68,13 @@ class OneCopy:
 
     def end_the_other(self) -> None:
         holder = self._the_holder()
-        among = {process.pid: process for process in self._machine.running()}
-        it = among.get(holder.pid) if holder else None
-        if it is None or it.pid == self._machine.me or it.started != holder.started:
+        if holder is None or holder.pid == self._machine.me or self._machine.started(holder.pid) != holder.started:
             return
-        self._machine.end_tree(it.pid)
+        self._machine.end_tree(holder.pid)
 
     def _the_holder(self) -> _Holder | None:
         try:
             said = json.loads(self._board.read())
-            return _Holder(pid=int(said["pid"]), started=float(said["started"]))
+            return _Holder(pid=int(said["pid"]), started=int(said["started"]))
         except (ValueError, KeyError, TypeError):
             return None

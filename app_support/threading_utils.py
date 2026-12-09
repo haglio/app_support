@@ -17,6 +17,13 @@ def start_daemon_thread(
     return thread
 
 
+def start_daemon_timer(after_s: float, then: Callable[[], object]) -> threading.Timer:
+    timer = threading.Timer(after_s, then)
+    timer.daemon = True
+    timer.start()
+    return timer
+
+
 def wait_until(
     predicate: Callable[[], object],
     *,

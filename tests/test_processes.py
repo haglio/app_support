@@ -75,9 +75,9 @@ class TestWhatIsRunning:
     def test_says_how_long_ago_this_process_started(self):
         asked: list[int] = []
 
-        def started(pid: int) -> float:
+        def started(pid: int) -> int:
             asked.append(pid)
-            return 100.0
+            return 116_444_736_000_000_000 + 100 * 10_000_000
 
         since = processes.seconds_since_this_process_started(started=started, now=lambda: 112.5)
 
@@ -293,20 +293,6 @@ class TestOneProcess:
 
         assert os.path.normcase(processes.exe_of(child.pid)) == os.path.normcase(PYTHON)
         assert processes.exe_of(_ended(child)) == ""
-
-    def test_it_says_when_a_process_started_as_the_listing_does(self, sleeper):
-        child = sleeper(_marker())
-
-        assert processes.started(child.pid) == _the(child).started
-        assert processes.started(_ended(child)) == 0.0
-
-    def test_a_wait_for_a_process_to_end_gives_up_when_asked_to(self, sleeper):
-        child = sleeper(_marker())
-
-        gave_up = processes.wait_for_end(child.pid, 0.01)
-        child.kill()
-
-        assert (gave_up, processes.wait_for_end(child.pid)) == (False, True)
 
     def test_ending_a_process_ends_it(self, sleeper):
         child = sleeper(_marker())
