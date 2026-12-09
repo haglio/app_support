@@ -39,7 +39,6 @@ from app_support.siblings import workspace_of
 TURN = "production-update.turn"
 WAITING = "production-update.waiting"
 PROGRESS = "production-update.progress"
-MAC_APP_BUILT_FROM = "production-update.mac-app"
 UPDATER = r"app_support\.venv\Scripts\pythonw.exe"
 HOTFIX_REF = "refs/haglio/hotfix"
 TAKEN_BACK_REF = "refs/haglio/taken-back"
@@ -65,11 +64,12 @@ PIP_TIMEOUT_S = 15 * 60.0
 A_LIBRARY_CLONE_FROM_GITHUB_TAKES_S = 15.0
 A_MOVE_OF_THE_CODE_TAKES_S = 2.0
 A_REINSTALL_TAKES_S = 10.0
-A_MAC_APP_BUILD_TAKES_S = 180.0
-A_MAC_APP_BUILD_GIVES_UP_AFTER_S = 30 * 60.0
+AN_APP_BUILD_TAKES_S = 180.0
+AN_APP_BUILD_GIVES_UP_AFTER_S = 30 * 60.0
 
-_KEYS = frozenset({"commit-file", "also-runs", "tests-run-from-its-venv", "mac-app"})
-_MAC_APP_KEYS = frozenset({"path", "installed-by"})
+_APP_KEYS = {"mac-app": frozenset({"path", "installed-by"}), "iphone-app": frozenset({"installed-by"})}
+_APP_CALLED = {"mac-app": "its Mac app", "iphone-app": "its iPhone app"}
+_KEYS = frozenset({"commit-file", "also-runs", "tests-run-from-its-venv", *_APP_KEYS})
 _STANDS_FOR = re.compile(rf"^{HOTFIX_OF}: (\S+) (\d+)(?: in (\S+))?$", re.MULTILINE)
 _REVERTS = re.compile(r"This reverts commit ([0-9a-f]{40})")
 _FIELD, _RECORD = "\x1f", "\x1e"
@@ -89,9 +89,18 @@ class Busy(Exception):
 
 
 @dataclasses.dataclass(frozen=True)
-class MacApp:
-    path: str
+class BuiltApp:
+    key: str
     installed_by: str
+    path: str | None = None
+
+    @property
+    def called(self) -> str:
+        return _APP_CALLED[self.key]
+
+    @property
+    def built_from_file(self) -> str:
+        return f"production-update.{self.key}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,7 +108,7 @@ class Declaration:
     commit_file: str | None = None
     also_runs: tuple[str, ...] = ()
     tests_run_from_its_venv: bool = False
-    mac_app: MacApp | None = None
+    apps: tuple[BuiltApp, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -163,18 +172,17 @@ def _declared_in(pyproject_text: str) -> Declaration | None:
         raise ProductionSpecError(
             f"[tool.haglio.production]: also-runs {also_runs!r} must name checkouts beside this one")
     return Declaration(commit_file, tuple(also_runs), table.get("tests-run-from-its-venv", False) is True,
-                       _mac_app(table.get("mac-app")))
+                       tuple(_app(key, table[key]) for key in _APP_KEYS if key in table))
 
 
-def _mac_app(table: object) -> MacApp | None:
-    if table is None:
-        return None
-    if (not isinstance(table, dict) or set(table) != _MAC_APP_KEYS or not isinstance(table["path"], str)
-            or not table["path"] or not _inside_the_checkout(table["installed-by"])):
+def _app(key: str, table: object) -> BuiltApp:
+    if (not isinstance(table, dict) or set(table) != _APP_KEYS[key]
+            or not _inside_the_checkout(table["installed-by"])
+            or ("path" in table and not (isinstance(table["path"], str) and table["path"]))):
         raise ProductionSpecError(
-            f"[tool.haglio.production]: mac-app {table!r} must name the app's path and the script in the "
-            "checkout that installs it there, installed-by")
-    return MacApp(table["path"], table["installed-by"])
+            f"[tool.haglio.production]: {key} {table!r} must name the script in the checkout that installs it, "
+            "installed-by" + (", and the app's path" if "path" in _APP_KEYS[key] else ""))
+    return BuiltApp(key, table["installed-by"], table.get("path"))
 
 
 def opens_only_with(pyproject_text: str) -> OpensOnlyWith | None:
@@ -341,11 +349,11 @@ class _Plan:
     libraries: list[SiblingPin]
     refusal: str | None = None
     failed: bool = False
-    mac_app: MacApp | None = None
+    apps: tuple[BuiltApp, ...] = ()
 
     @property
     def settled(self) -> str | None:
-        if self.refusal or self.moves or self.libraries or self.mac_app:
+        if self.refusal or self.moves or self.libraries or self.apps:
             return self.refusal
         return f"up to date at {self.head[:8]}"
 
@@ -425,30 +433,31 @@ def _plan(checkout: Path, heading: _Heading, *, workspace: Path, surroundings: S
     if moves and (held := _held_for_its_overlay(checkout, branch, target, pyproject, run=run)):
         return _Plan(head, target, False, [], held)
     libraries = _libraries_off(checkout, pyproject)
-    mac_app = _mac_app_to_install(checkout, pyproject, planned, platform=surroundings.platform)
-    if (moves or libraries or mac_app) and uncommitted_changes(checkout, run=run):
+    apps = _apps_to_install(checkout, pyproject, planned, platform=surroundings.platform)
+    if (moves or libraries or apps) and uncommitted_changes(checkout, run=run):
         return _Plan(head, target, moves, libraries, "has uncommitted changes; left where it is")
-    return _Plan(head, target, moves, libraries, mac_app=mac_app)
+    return _Plan(head, target, moves, libraries, apps=apps)
 
 
-def _mac_app_to_install(checkout: Path, pyproject_text: str, planned: str, *, platform: str) -> MacApp | None:
+def _apps_to_install(checkout: Path, pyproject_text: str, planned: str, *, platform: str) -> tuple[BuiltApp, ...]:
     declaration = _declared_in(pyproject_text) if platform == "darwin" else None
-    if declaration is None or declaration.mac_app is None or _mac_app_built_from(checkout) == planned:
-        return None
-    return declaration.mac_app
+    if declaration is None:
+        return ()
+    return tuple(app for app in declaration.apps if _built_from(checkout, app) != planned)
 
 
-def _mac_app_built_from(checkout: Path) -> str | None:
+def _built_from(checkout: Path, app: BuiltApp) -> str | None:
     try:
-        return (checkout / ".git" / MAC_APP_BUILT_FROM).read_text(encoding="utf-8").strip()
+        return (checkout / ".git" / app.built_from_file).read_text(encoding="utf-8").strip()
     except OSError:
         return None
 
 
-def _install_the_mac_app(checkout: Path, mac_app: MacApp, built_from: str, *, run: Run) -> None:
-    run([str(checkout / mac_app.installed_by)], cwd=checkout, timeout=A_MAC_APP_BUILD_GIVES_UP_AFTER_S,
+def _install(checkout: Path, app: BuiltApp, built_from: str, *, run: Run) -> str:
+    run([str(checkout / app.installed_by)], cwd=checkout, timeout=AN_APP_BUILD_GIVES_UP_AFTER_S,
         env={UPKEEP_MARK: "1"})
-    (checkout / ".git" / MAC_APP_BUILT_FROM).write_text(built_from + "\n", encoding="utf-8")
+    (checkout / ".git" / app.built_from_file).write_text(built_from + "\n", encoding="utf-8")
+    return f"installed {app.called}"
 
 
 def _held_for_its_overlay(checkout: Path, branch: str, target: str, pyproject_text: str, *, run: Run) -> str | None:
@@ -625,10 +634,10 @@ def _carry_out(checkout: Path, plan: _Plan, *, workspace: Path, run: Run) -> str
             [python, "-m", "pip", "install", "-e", _what_to_install(checkout, pyproject),
              "--config-settings", "editable_mode=compat"],
             cwd=checkout, timeout=PIP_TIMEOUT_S, env=local)))
-    if mac_app := plan.mac_app:
-        built_from = plan.target if plan.moves else plan.head
-        steps.append(("installing its Mac app", A_MAC_APP_BUILD_TAKES_S,
-                      lambda: _install_the_mac_app(checkout, mac_app, built_from, run=run)))
+    built_from, installed = plan.target if plan.moves else plan.head, []
+    for app in plan.apps:
+        steps.append((f"installing {app.called}", AN_APP_BUILD_TAKES_S,
+                      lambda app=app: installed.append(_install(checkout, app, built_from, run=run))))
     with _saying_how_far(checkout, tuple((name, seconds) for name, seconds, _ in steps)) as entering:
         for index, (_name, _seconds, take) in enumerate(steps):
             entering(index)
@@ -636,9 +645,7 @@ def _carry_out(checkout: Path, plan: _Plan, *, workspace: Path, run: Run) -> str
     done = [f"moved from {plan.head[:8]} to {plan.target[:8]}"] if plan.moves else []
     if plan.libraries:
         done.append("installed " + ", ".join(f"{pin.package} {pin.tag}" for pin in plan.libraries))
-    if plan.mac_app:
-        done.append("installed its Mac app")
-    return "; ".join(done)
+    return "; ".join(done + installed)
 
 
 def _move(checkout: Path, plan: _Plan, *, run: Run) -> None:
@@ -733,8 +740,7 @@ def _bring_up_to(checkout: Path, heading: _Heading, *, workspace: Path, surround
         if plan.settled:
             return _settle(checkout, plan)
         watched = _venvs_watched(checkout, workspace)
-        if plan.mac_app:
-            watched.append(Path(plan.mac_app.path).expanduser())
+        watched.extend(Path(app.path).expanduser() for app in plan.apps if app.path)
         if running := surroundings.in_use(watched):
             return _waiting_for(checkout, running)
         return _not_waiting(checkout, _carry_out(checkout, plan, workspace=workspace, run=surroundings.run))
