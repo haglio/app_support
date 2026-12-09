@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -40,12 +43,17 @@ def test_every_app_listening_to_one_file_hears_each_ring(tmp_path):
             bell.close()
 
 
-def test_a_bell_hands_each_ring_to_its_listener_before_it_wakes_a_waiter(tmp_path):
+def _rung_by_another_process(path: Path) -> None:
+    subprocess.run([sys.executable, "-c", "import sys; from app_support.bell import ring; ring(sys.argv[1])",
+                    str(path)], check=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+
+
+def test_a_bell_hands_each_ring_from_another_process_to_its_listener_before_it_wakes_a_waiter(tmp_path):
     path = tmp_path / "status.txt"
     heard: list[str] = []
     bell = ListeningBell(path, on_ring=lambda: heard.append("rang"))
     try:
-        ring(path)
+        _rung_by_another_process(path)
         assert bell.wait(None) is True
         assert heard == ["rang"]
     finally:
