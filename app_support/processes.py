@@ -6,6 +6,8 @@ import os
 from collections.abc import Iterable, Mapping
 from ctypes import wintypes
 
+from app_support import macos
+
 OFFSCREEN = "offscreen"
 AGENT = "agent"
 HIS = "his"
@@ -144,6 +146,8 @@ _kernel32, _ntdll, _shell32 = _api() if hasattr(ctypes, "WinDLL") else (None, No
 
 
 def running() -> list[Process]:
+    if os.name != "nt":
+        return _running_on_a_mac()
     snapshot = _kernel32.CreateToolhelp32Snapshot(_SNAPSHOT_PROCESSES, 0)
     if snapshot in (None, wintypes.HANDLE(-1).value):
         raise ctypes.WinError(ctypes.get_last_error())
@@ -157,6 +161,18 @@ def running() -> list[Process]:
     finally:
         _kernel32.CloseHandle(snapshot)
     return [process for pid, ppid, name in entries if (process := _described(pid, ppid, name))]
+
+
+def _running_on_a_mac() -> list[Process]:
+    found = []
+    for pid in macos.pids():
+        if (parent_and_start := macos.parent_and_start(pid)) is None:
+            continue
+        exe = macos.exe_of(pid)
+        arguments, _environment = macos.arguments_and_environment(pid)
+        found.append(Process(pid, parent_and_start[0], parent_and_start[1], os.path.basename(exe), exe,
+                             _one_line(arguments), arguments))
+    return found
 
 
 def _described(pid: int, ppid: int, name: str) -> Process | None:
@@ -336,6 +352,8 @@ def console_host_of(pid: int) -> int | None:
 
 
 def desktop_of(pid: int) -> str | None:
+    if os.name != "nt":
+        return None
     def read(handle, parameters: int) -> str:
         desktop_info = _read(handle, parameters + _PARAMETERS_DESKTOP_INFO, 16)
         length = _number(desktop_info[0:2])
@@ -369,6 +387,8 @@ def _file_behind(owner, value: int) -> str:
 
 
 def environment_names(pid: int) -> frozenset[str]:
+    if os.name != "nt":
+        return frozenset(entry.partition("=")[0] for entry in macos.arguments_and_environment(pid)[1])
     def read(handle, parameters: int) -> frozenset[str]:
         block_at = _pointer(handle, parameters + _PARAMETERS_ENVIRONMENT)
         size = min(_pointer(handle, parameters + _PARAMETERS_ENVIRONMENT_SIZE), _LARGEST_READ)
