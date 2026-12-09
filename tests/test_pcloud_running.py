@@ -38,7 +38,7 @@ def test_folders_that_answer_leave_pcloud_alone():
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=lambda folders, budget_s: True,
                            on_starting=lambda: said.append("starting"), log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
 
     assert pcloud.what_happened == []
     assert said == []
@@ -59,7 +59,7 @@ def test_a_stopped_pcloud_is_started_and_waited_for_until_its_drive_answers():
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False, False, False, True),
                            on_starting=lambda: said.append("starting"), log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=naps.append)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=naps.append)
 
     assert pcloud.what_happened == ["start"]
     assert said == ["starting"]
@@ -72,7 +72,7 @@ def test_a_pcloud_still_coming_up_is_waited_for_without_starting_a_second_one():
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False, False, True),
                            on_starting=lambda: said.append("starting"), log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
 
     assert pcloud.what_happened == []
     assert said == ["starting"]
@@ -84,7 +84,7 @@ def test_a_drive_that_does_not_answer_in_time_has_pcloud_restarted():
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(None, False, True),
                            on_starting=lambda: said.append("starting"), log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
 
     assert pcloud.what_happened == ["restart"]
     assert said == ["starting"]
@@ -101,7 +101,7 @@ def test_a_folder_missing_from_a_drive_that_answers_is_left_for_the_app_to_repor
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=look,
                            on_starting=lambda: said.append("starting"), log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
 
     assert pcloud.what_happened == []
     assert said == []
@@ -112,7 +112,7 @@ def test_a_cancel_ends_the_wait():
 
     assert not bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False),
                                on_starting=lambda: None, log=print,
-                               cancelled=lambda: True, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+                               canceled=lambda: True, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
 
 
 def test_a_computer_without_pcloud_is_left_for_the_app_to_report():
@@ -120,7 +120,7 @@ def test_a_computer_without_pcloud_is_left_for_the_app_to_report():
 
     assert bring_up_pcloud([ON_THE_DRIVE], app=pcloud, look=looks_answering(False),
                            on_starting=lambda: None, log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder, sleep=lambda s: None)
 
     assert pcloud.what_happened == []
 
@@ -131,7 +131,7 @@ def test_folders_off_the_pcloud_drive_are_never_looked_at():
 
     assert bring_up_pcloud([Path("C:/elsewhere")], app=FakePcloud(), look=look,
                            on_starting=lambda: None, log=print,
-                           cancelled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
+                           canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
 
 
 def test_a_look_in_a_child_says_whether_every_folder_is_there(tmp_path):
@@ -230,7 +230,7 @@ def test_pcloud_that_is_not_running_cannot_be_stopped_for_work(monkeypatch, tmp_
 def test_a_wait_for_the_drive_ends_once_it_answers():
     naps: list[float] = []
 
-    assert running.wait_for_the_drive(cancelled=lambda: False, look=looks_answering(False, True),
+    assert running.wait_for_the_drive(canceled=lambda: False, look=looks_answering(False, True),
                                       drives=[Path("P:/")], sleep=naps.append)
     assert len(naps) == 1
 

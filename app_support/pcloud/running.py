@@ -93,7 +93,7 @@ def where_its_links_lead(folder: Path, *, stop_at: Sequence[Path]) -> Path:
 
 def bring_up_pcloud(
         folders: Sequence[Path], *, on_starting: Callable[[], object], log: Callable[..., object],
-        cancelled: Callable[[], bool], app: PcloudApp | None = None, look: Look = look_in_a_child,
+        canceled: Callable[[], bool], app: PcloudApp | None = None, look: Look = look_in_a_child,
         drives: Sequence[Path] | None = None,
         leads_to: Callable[..., Path] = where_its_links_lead,
         sleep: Callable[[float], None] = time.sleep) -> bool:
@@ -113,18 +113,18 @@ def bring_up_pcloud(
     elif not app.running():
         log("pCloud is not running; starting it")
         app.start()
-    if not wait_for_the_drive(cancelled=cancelled, look=look, drives=the_drive, sleep=sleep):
+    if not wait_for_the_drive(canceled=canceled, look=look, drives=the_drive, sleep=sleep):
         return False
     log("The pCloud drive answered at %s", the_drive[0])
     return True
 
 
-def wait_for_the_drive(*, cancelled: Callable[[], bool], look: Look = look_in_a_child,
+def wait_for_the_drive(*, canceled: Callable[[], bool], look: Look = look_in_a_child,
                        drives: Sequence[Path] | None = None,
                        sleep: Callable[[float], None] = time.sleep) -> bool:
     the_drive = (where_pcloud_drive_shows_pcloud() if drives is None else drives)[:1]
     while not look(the_drive, ANSWER_WITHIN_S):
-        if cancelled():
+        if canceled():
             return False
         sleep(ASK_THE_DRIVE_EVERY_S)
     return True
