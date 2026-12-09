@@ -204,11 +204,11 @@ class Change:
 
 
 def changes(workspace: Path, *, run=scheduled_tasks.schtasks) -> list[Change]:
-    checkouts = _lists(workspace)
+    checkouts = checkouts_declaring(workspace)
     return _shortcut_changes(checkouts, Path(workspace)) + _task_changes(checkouts, run)
 
 
-def _lists(workspace: Path) -> dict[str, tuple[Path, Declarations]]:
+def checkouts_declaring(workspace: Path) -> dict[str, tuple[Path, Declarations]]:
     found = {}
     for checkout in sorted(Path(workspace).iterdir()):
         if not_a_checkout(checkout.name) or not (checkout / "pyproject.toml").is_file():
