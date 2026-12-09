@@ -149,6 +149,16 @@ _kernel32, _ntdll, _shell32 = _api() if hasattr(ctypes, "WinDLL") else (None, No
 def running() -> list[Process]:
     if os.name != "nt":
         return _running_on_a_mac()
+    return [process for pid, ppid, name in _listed() if (process := _described(pid, ppid, name))]
+
+
+def parents() -> list[tuple[int, int]]:
+    if os.name != "nt":
+        return [(process.pid, process.ppid) for process in _running_on_a_mac()]
+    return [(pid, ppid) for pid, ppid, _name in _listed()]
+
+
+def _listed() -> list[tuple[int, int, str]]:
     snapshot = _kernel32.CreateToolhelp32Snapshot(_SNAPSHOT_PROCESSES, 0)
     if snapshot in (None, wintypes.HANDLE(-1).value):
         raise ctypes.WinError(ctypes.get_last_error())
@@ -161,7 +171,7 @@ def running() -> list[Process]:
             more = _kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         _kernel32.CloseHandle(snapshot)
-    return [process for pid, ppid, name in entries if (process := _described(pid, ppid, name))]
+    return entries
 
 
 def _running_on_a_mac() -> list[Process]:
@@ -490,3 +500,87 @@ def whose_process(process: Process, among: Mapping[int, Process]) -> str:
     return whose(desktop_of(process.pid), environment=environment_names(process.pid),
                  ancestor_exes=[parent.exe for parent in ancestors(process, among)],
                  child_environments=[environment_names(child.pid) for child in children(process, among)])
+
+
+ENDING_A_TREE_TAKES_AT_MOST_S = 10.0
+
+
+class _Windows:
+    parents = staticmethod(parents)
+
+    @staticmethod
+    def open(pid: int) -> int | None:
+        return _kernel32.OpenProcess(_TERMINATE | _SYNCHRONIZE | _QUERY_LIMITED_INFORMATION, False, pid)
+
+    @staticmethod
+    def created(handle: int) -> float | None:
+        return _started(handle) or None
+
+    @staticmethod
+    def terminate(handle: int) -> None:
+        _kernel32.TerminateProcess(handle, 1)
+
+    @staticmethod
+    def wait(handle: int, within_s: float) -> bool:
+        return _kernel32.WaitForSingleObject(handle, round(within_s * 1000)) == _WAIT_OBJECT_0
+
+    @staticmethod
+    def close(handle: int) -> None:
+        _kernel32.CloseHandle(handle)
+
+
+@dataclasses.dataclass(frozen=True)
+class _Held:
+    handle: int
+    created: float
+
+
+def kill_process_tree(pid: int, *, windows=_Windows) -> list[int]:
+    # Windows hands freed pids straight back out, so the caller first establishes that pid is theirs to kill.
+    if not pid:
+        return []
+    held: dict[int, _Held] = {}
+    passed_over: set[int] = set()
+    ended: set[int] = set()
+    still_running: list[int] = []
+    try:
+        if not _hold(windows, held, pid, born_after=0):
+            return []
+        while True:
+            while _hold_their_children(windows, held, passed_over):
+                pass
+            going = [each for each in held if each not in ended]
+            if not going:
+                return still_running
+            for each in going:
+                windows.terminate(held[each].handle)
+            deadline = time.monotonic() + ENDING_A_TREE_TAKES_AT_MOST_S
+            still_running += [each for each in going
+                              if not windows.wait(held[each].handle, max(0.0, deadline - time.monotonic()))]
+            ended.update(going)
+    finally:
+        for each in held.values():
+            windows.close(each.handle)
+
+
+def _hold(windows, held: dict[int, _Held], pid: int, *, born_after: float) -> bool:
+    handle = windows.open(pid)
+    if not handle:
+        return False
+    created = windows.created(handle)
+    if created is None or created < born_after:
+        windows.close(handle)
+        return False
+    held[pid] = _Held(handle, created)
+    return True
+
+
+def _hold_their_children(windows, held: dict[int, _Held], passed_over: set[int]) -> bool:
+    grew = False
+    for pid, parent in windows.parents():
+        if parent in held and pid not in held and pid not in passed_over:
+            if _hold(windows, held, pid, born_after=held[parent].created):
+                grew = True
+            else:
+                passed_over.add(pid)
+    return grew
