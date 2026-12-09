@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import uuid
 from collections.abc import Iterator
@@ -9,6 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
+
+from .broker_state import BrokerState, publish
+from .state_files import BROKER_STATE
 
 
 def no_wait_for_a_held_file(**how: Any):
@@ -186,3 +190,8 @@ class StandInWindows:
 
     def stacking(self):
         return [step for step in self.done if step[0] in ("under", "raise")]
+
+
+def a_broker_says(state_dir: Path, mode: Any, *, trouble: Any = None, connected: bool = True) -> None:
+    publish(Path(state_dir) / BROKER_STATE,
+            BrokerState(pid=os.getpid(), mode=mode, trouble=trouble, connected=connected))
