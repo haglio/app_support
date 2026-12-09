@@ -103,12 +103,8 @@ def _what_differs(file: Path, agent: LaunchAgent) -> list[str]:
         held = plistlib.loads(file.read_bytes())
     except (OSError, plistlib.InvalidFileException, ValueError):
         return ["macOS cannot read it as a launch agent"]
-    return [f"{key} {_spelled(held.get(key))} instead of {_spelled(value)}"
+    return [f"{key} {windows_settings.spelled(held.get(key))} instead of {windows_settings.spelled(value)}"
             for key, value in plistlib.loads(render(agent)).items() if held.get(key) != value]
-
-
-def _spelled(value) -> str:
-    return "nothing" if value is None else str(value)
 
 
 def _load(launchctl: Launchctl, domain: str, file: Path, agent: LaunchAgent) -> None:
