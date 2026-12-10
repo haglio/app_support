@@ -96,7 +96,7 @@ the_shape_shown_in = the_orientation_shown_in
 def withdraw_the_offer(*places: Path) -> None:
     for place in places:
         for left in (OFFER, SHOWING):
-            (place / left).unlink(missing_ok=True)
+            retried_while_held(lambda path=place / left: path.unlink(missing_ok=True))
             ring(place / left)
 
 
