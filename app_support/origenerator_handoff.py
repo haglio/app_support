@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from app_support.bell import ListeningBell, ring
-from app_support.file_channel import read_whole
+from app_support.file_channel import read_whole, retried_while_held
 from app_support.siblings import primary_checkout_of
 from app_support.win32 import process_started
 
@@ -133,12 +133,12 @@ def take_the_takeover(place: Path) -> Takeover | None:
     if not takeover.exists():
         return None
     try:
-        asked = json.loads(takeover.read_text(encoding="utf-8"))
+        asked = json.loads(read_whole(takeover))
         return Takeover(asked[_PID], asked[_ARGS])
     except (ValueError, TypeError, KeyError) as not_one:
         raise ValueError(f"{takeover} holds no takeover: {not_one!r}") from not_one
     finally:
-        takeover.unlink(missing_ok=True)
+        retried_while_held(lambda: takeover.unlink(missing_ok=True))
         ring(takeover)
 
 

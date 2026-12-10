@@ -163,6 +163,20 @@ class TestTheTakeover:
 
         assert not handoff.a_takeover_waits_in(tmp_path)
 
+    def test_a_takeover_another_program_holds_a_moment_is_taken_once_it_lets_go(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"])
+        held = [held_alone(tmp_path / handoff.TAKEOVER)]
+
+        def let_go_while_waiting(_delay_s: float) -> None:
+            while held:
+                let_go_of(held.pop())
+
+        monkeypatch.setattr(file_channel.time, "sleep", let_go_while_waiting)
+
+        assert (handoff.take_the_takeover(tmp_path), handoff.a_takeover_waits_in(tmp_path)) == (
+            handoff.Takeover(4321, ["--fun-time"]), False)
+
     def test_no_takeover_is_none_taken(self, tmp_path: Path):
         assert handoff.take_the_takeover(tmp_path) is None
 
