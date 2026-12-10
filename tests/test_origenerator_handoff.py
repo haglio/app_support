@@ -102,6 +102,15 @@ class TestTheOffer:
 
         assert [sorted(path.name for path in place.iterdir()) for place in places] == [[], []]
 
+    def test_an_offer_another_program_holds_a_moment_is_withdrawn_once_it_lets_go(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        _write(tmp_path, handoff.OFFER, _this_process())
+        _held_until_the_first_wait_on_it(tmp_path / handoff.OFFER, monkeypatch)
+
+        handoff.withdraw_the_offer(tmp_path)
+
+        assert list(tmp_path.iterdir()) == []
+
 
 class TestTheSlideshowMark:
     @pytest.mark.parametrize("orientation", ["portrait", "landscape", "both"])
@@ -166,13 +175,7 @@ class TestTheTakeover:
     def test_a_takeover_another_program_holds_a_moment_is_taken_once_it_lets_go(
             self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"])
-        held = [held_alone(tmp_path / handoff.TAKEOVER)]
-
-        def let_go_while_waiting(_delay_s: float) -> None:
-            while held:
-                let_go_of(held.pop())
-
-        monkeypatch.setattr(file_channel.time, "sleep", let_go_while_waiting)
+        _held_until_the_first_wait_on_it(tmp_path / handoff.TAKEOVER, monkeypatch)
 
         assert (handoff.take_the_takeover(tmp_path), handoff.a_takeover_waits_in(tmp_path)) == (
             handoff.Takeover(4321, ["--fun-time"]), False)
@@ -331,3 +334,13 @@ def _take_once_handed(place: Path) -> None:
         handoff.take_the_takeover(place)
     finally:
         bell.close()
+
+
+def _held_until_the_first_wait_on_it(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    held = [held_alone(path)]
+
+    def let_go_while_waiting(_delay_s: float) -> None:
+        while held:
+            let_go_of(held.pop())
+
+    monkeypatch.setattr(file_channel.time, "sleep", let_go_while_waiting)
