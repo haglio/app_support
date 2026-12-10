@@ -462,6 +462,42 @@ def test_a_write_that_dies_part_way_leaves_no_temp_file_that_reads_as_someones(t
     assert list(tmp_path.iterdir()) == []
 
 
+def test_a_temp_file_another_program_holds_a_moment_after_a_failed_replace_is_still_taken_away(tmp_path: Path):
+    path = tmp_path / "record.json"
+    real_unlink = Path.unlink
+    refused = []
+
+    def held_a_moment(self, *args, **kwargs):
+        if not refused:
+            refused.append(self)
+            raise PermissionError(32, "The process cannot access the file")
+        return real_unlink(self, *args, **kwargs)
+
+    with (
+        patch("app_support.file_channel.os.replace", side_effect=PermissionError(32, "held")),
+        patch("app_support.file_channel.time.sleep"),
+        patch.object(Path, "unlink", held_a_moment),
+        pytest.raises(OSError, match="could not replace"),
+    ):
+        write_whole(path, "the new one", attempts=2)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_temp_file_whose_writing_failed_part_way_is_taken_away(tmp_path: Path):
+    path = tmp_path / "record.bin"
+    real_write_bytes = Path.write_bytes
+
+    def fails_part_way(self, data):
+        real_write_bytes(self, data[:2])
+        raise OSError(28, "There is not enough space on the disk")
+
+    with patch.object(Path, "write_bytes", fails_part_way):
+        assert publish_whole(path, b"the new one") is False
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_two_publishers_of_one_file_never_share_a_temp_file_and_the_run_loop_hears_false_never_a_raise(tmp_path: Path):
     path = tmp_path / "status.txt"
     shared = path.with_suffix(".tmp")

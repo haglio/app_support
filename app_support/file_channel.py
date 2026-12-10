@@ -55,13 +55,10 @@ def publish_whole(
         else:
             with mine.open("w", encoding="utf-8", newline=newline) as handle:
                 handle.write(content)
-    except OSError:
-        return False
-    try:
         retried_while_held(lambda: os.replace(mine, path), attempts=attempts, delay_s=delay_s)
     except OSError:
         with contextlib.suppress(OSError):
-            mine.unlink(missing_ok=True)
+            retried_while_held(lambda: mine.unlink(missing_ok=True), attempts=attempts, delay_s=delay_s)
         return False
     ring(path)
     return True

@@ -4,10 +4,11 @@ import json
 import os
 import threading
 import time
+from unittest.mock import patch
 
 import pytest
 
-from app_support.json_store import STALE_S, locked_update, read_json, read_json_or_empty
+from app_support.json_store import STALE_S, WAIT_S, locked_update, read_json, read_json_or_empty
 
 
 def _write(path, payload):
@@ -194,6 +195,25 @@ def test_an_update_leaves_the_document_and_nothing_beside_it(tmp_path):
 
     assert read_json(path) == {"alpha": 1}
     assert list(path.parent.iterdir()) == [path]
+
+
+def test_an_update_outlasts_another_program_holding_the_document_for_as_long_as_a_writer_waits_for_the_lock(tmp_path):
+    path = tmp_path / "clip.json"
+    _write(path, {"alpha": 1})
+    real_replace = os.replace
+    holds_left = [int(WAIT_S / 0.005) - 1]
+
+    def held_for_a_while(src, dst):
+        if holds_left[0]:
+            holds_left[0] -= 1
+            raise PermissionError(32, "The process cannot access the file")
+        real_replace(src, dst)
+
+    with (patch("app_support.file_channel.os.replace", held_for_a_while),
+          patch("app_support.file_channel.time.sleep")):
+        locked_update(path, lambda payload: {**payload, "beta": 2})
+
+    assert read_json(path) == {"alpha": 1, "beta": 2}
 
 
 def test_a_document_read_or_empty_reads_back_what_was_written(tmp_path):
