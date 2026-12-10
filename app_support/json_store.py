@@ -89,7 +89,8 @@ def locked_update(
         payload = mutate(read_json(path))
         if payload is None:
             return None
-        write_whole(path, json.dumps(payload, indent=2) + "\n")
+        write_whole(path, json.dumps(payload, indent=2) + "\n",
+                    attempts=max(1, round(wait_s / _POLL_S)), delay_s=_POLL_S)
         return payload
     finally:
         os.close(handle)
