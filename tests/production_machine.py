@@ -159,7 +159,7 @@ class Machine:
             self.ran.append(("install", Path(arguments[0]).name, Path(cwd).name, dict(env or {})))
             if self.installs_fail:
                 raise production_update.StepFailed(f"{arguments[0]} said: xcodebuild failed")
-            if self.installs_put_off and arguments[0].endswith("/install.sh"):
+            if self.installs_put_off and Path(arguments[0]).name == "install.sh":
                 raise production_update.StepFailed(f"{Path(arguments[0]).name} said: {self.installs_put_off}",
                                                    exit_status=production_update.TRY_LATER)
             return ""
