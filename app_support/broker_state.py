@@ -26,6 +26,9 @@ class BrokerState:
         return self.connected or self.trouble is Osr2Trouble.NOT_FOUND
 
 
+NO_BROKER = BrokerState(pid=0, mode=Osr2Mode.OFF, trouble=None, connected=False)
+
+
 def publish(path: Path, state: BrokerState) -> bool:
     return publish_whole(path, json.dumps({
         "pid": state.pid, "mode": state.mode.value,
@@ -45,19 +48,20 @@ def read(path: Path) -> BrokerState | None:
     return state if is_running(state.pid) else None
 
 
+def _said(state_dir: Path) -> BrokerState:
+    return read(Path(state_dir) / BROKER_STATE) or NO_BROKER
+
+
 def running(state_dir: Path) -> bool:
-    state = read(Path(state_dir) / BROKER_STATE)
-    return state is not None and state.running
+    return _said(state_dir).running
 
 
 def mode(state_dir: Path) -> Osr2Mode:
-    state = read(Path(state_dir) / BROKER_STATE)
-    return Osr2Mode.OFF if state is None else state.mode
+    return _said(state_dir).mode
 
 
 def trouble(state_dir: Path) -> Osr2Trouble | None:
-    state = read(Path(state_dir) / BROKER_STATE)
-    return None if state is None else state.trouble
+    return _said(state_dir).trouble
 
 
 
