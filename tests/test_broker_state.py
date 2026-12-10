@@ -6,6 +6,7 @@ import sys
 import threading
 
 from app_support.broker_state import (
+    NO_BROKER,
     BrokerState,
     BrokerStateFile,
     mode,
@@ -93,3 +94,7 @@ def test_a_test_can_stand_in_for_a_running_broker_in_one_line(tmp_path):
     a_broker_says(tmp_path, Osr2Mode.CONTROLLED)
 
     assert (running(tmp_path), mode(tmp_path), trouble(tmp_path)) == (True, Osr2Mode.CONTROLLED, None)
+
+
+def test_what_no_broker_says_reads_as_an_osr2_off_with_the_broker_stopped():
+    assert (NO_BROKER.running, NO_BROKER.mode, NO_BROKER.trouble) == (False, Osr2Mode.OFF, None)
