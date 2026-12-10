@@ -641,9 +641,9 @@ def _carry_out(checkout: Path, plan: _Plan, *, workspace: Path, run: Run) -> str
              "--config-settings", "editable_mode=compat"],
             cwd=checkout, timeout=PIP_TIMEOUT_S, env=local)))
     built_from, installed = plan.target if plan.moves else plan.head, []
-    for app in plan.apps:
-        steps.append((f"installing {app.called}", AN_APP_BUILD_TAKES_S,
-                      lambda app=app: installed.append(_install(checkout, app, built_from, run=run))))
+    steps.extend((f"installing {app.called}", AN_APP_BUILD_TAKES_S,
+                  lambda app=app: installed.append(_install(checkout, app, built_from, run=run)))
+                 for app in plan.apps)
     with _saying_how_far(checkout, tuple((name, seconds) for name, seconds, _ in steps)) as entering:
         for index, (_name, _seconds, take) in enumerate(steps):
             entering(index)

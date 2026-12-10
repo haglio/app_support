@@ -310,7 +310,6 @@ class TestAMacApp:
 
 class TestAnIphoneApp:
     DECLARED = TestAMacApp.DECLARED + 'iphone-app = { installed-by = "install.sh" }\n'
-    UPKEEP = {production_update.UPKEEP_MARK: "1"}
 
     def test_a_shipped_change_is_installed_onto_the_iphone_after_the_mac_app(self, machine):
         checkout = machine.checkout(venv=False, files={"pyproject.toml": self.DECLARED})
@@ -319,8 +318,8 @@ class TestAnIphoneApp:
 
         outcome = machine.bring_up(checkout, platform="darwin")
 
-        assert machine.ran == [("merge",), ("install", "install_mac.sh", checkout.name, self.UPKEEP),
-                               ("install", "install.sh", checkout.name, self.UPKEEP)]
+        assert machine.ran == [("merge",), ("install", "install_mac.sh", checkout.name, {production_update.UPKEEP_MARK: "1"}),
+                               ("install", "install.sh", checkout.name, {production_update.UPKEEP_MARK: "1"})]
         assert outcome.said == (f"moved from {before[:8]} to {target[:8]}; installed its Mac app; "
                                 "installed its iPhone app")
 
@@ -336,7 +335,7 @@ class TestAnIphoneApp:
 
         assert not put_off.failed
         assert put_off.said.endswith("; its iPhone app waits for a later pass: install.sh said: The iPhone is locked.")
-        assert machine.ran == [("install", "install.sh", checkout.name, self.UPKEEP)]
+        assert machine.ran == [("install", "install.sh", checkout.name, {production_update.UPKEEP_MARK: "1"})]
         assert again.said == "installed its iPhone app"
 
 
