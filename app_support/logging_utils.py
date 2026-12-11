@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import faulthandler
 import logging
 import logging.handlers
@@ -10,9 +11,25 @@ from pathlib import Path
 _A_LINE_IN_A_LOG_FILE = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 
+class _SharedWithOtherPrograms(logging.handlers.RotatingFileHandler):
+    def emit(self, record: logging.LogRecord) -> None:
+        super().emit(record)
+        self.let_go()
+
+    def let_go(self) -> None:
+        if self.stream is not None:
+            self.stream.close()
+            self.stream = None
+
+    def doRollover(self) -> None:
+        with contextlib.suppress(PermissionError):
+            super().doRollover()
+
+
 def kept_in_a_file(log_file: Path) -> logging.handlers.RotatingFileHandler:
     log_file.parent.mkdir(parents=True, exist_ok=True)
-    kept = logging.handlers.RotatingFileHandler(log_file, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    kept = _SharedWithOtherPrograms(log_file, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    kept.let_go()
     kept.setFormatter(logging.Formatter(_A_LINE_IN_A_LOG_FILE))
     return kept
 
