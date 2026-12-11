@@ -218,9 +218,8 @@ def consume_command_file(
         if not path.exists():
             return []
         try:
-            os.replace(path, claimed)
+            retried_while_held(lambda: os.replace(path, claimed))
         except OSError:
-            # Windows sharing violation: a writer holds the file.
             return []
         text = _read_text(claimed)
         claimed.unlink(missing_ok=True)

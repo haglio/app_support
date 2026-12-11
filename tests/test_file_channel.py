@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import call, patch
 
 import pytest
+from held_files import held_until_the_first_wait_on_it
 
 from app_support import file_channel
 from app_support.bell import LISTENERS_PER_PATH, ListeningBell
@@ -273,6 +274,15 @@ def test_a_verb_appended_while_the_queue_is_being_read_is_drained_next_tick(tmp_
         assert consume_command_file(path) == ["NEXT"]
 
     assert consume_command_file(path) == ["LATE"]
+
+
+def test_a_queue_another_program_holds_a_moment_is_drained_once_it_lets_go(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    path = tmp_path / "cmd.txt"
+    path.write_text("NEXT", encoding="utf-8")
+    held_until_the_first_wait_on_it(path, monkeypatch)
+
+    assert consume_command_file(path) == ["NEXT"]
 
 
 def test_a_verb_appended_after_a_consume_is_read_by_the_next(tmp_path: Path):
