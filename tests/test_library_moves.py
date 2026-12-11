@@ -46,3 +46,13 @@ def test_every_version_of_an_item_is_filed_again_with_it_and_the_funscript_they_
         f"items/originals/{there}/video one.mp4", f"items/enhanced/{there}/video one_topaz.mp4",
         f"metadata/enhanced/{there}/video one_topaz.json",
         f"funscripts/non_trash/{there}/video one.funscript")] == [True] * 4
+
+
+def test_the_versions_of_an_item_are_found_in_whichever_stages_are_asked_for(tmp_path):
+    as_made = _filed(tmp_path, "items/originals", "video one.mp4", "equirect_180_sbs")
+    enhanced = _filed(tmp_path, "items/enhanced", "video one_topaz.mp4", "equirect_180_sbs")
+    trashed = _filed(tmp_path, "items/trash", "video one.mp4", "equirect_180_sbs")
+    _filed(tmp_path, "items/trash", "video two.mp4", "equirect_180_sbs")
+
+    assert library_moves.other_versions_of(as_made) == [enhanced]
+    assert library_moves.other_versions_of(as_made, stages=(library_layout.TRASH,)) == [trashed]

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from app_support import library_layout
@@ -24,9 +24,9 @@ def move_with_what_is_kept_for_it(item: Path, home: Path, *, with_what_its_versi
             move(held, there)
 
 
-def other_versions_of(item: Path) -> list[Path]:
+def other_versions_of(item: Path, *, stages: Sequence[str] = STAGES_A_VERSION_IS_KEPT_IN) -> list[Path]:
     made_from = strip_processing_suffixes(Path(item).stem)
-    folders = [library_layout.filed_again(item, stage=stage).parent for stage in STAGES_A_VERSION_IS_KEPT_IN]
+    folders = [library_layout.filed_again(item, stage=stage).parent for stage in stages]
     return [version for folder in folders if folder.is_dir() for version in folder.iterdir()
             if version != Path(item) and strip_processing_suffixes(version.stem) == made_from]
 
