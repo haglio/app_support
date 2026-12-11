@@ -29,8 +29,7 @@ class TestConfigureLogging:
     def test_file_handler_attached(self, tmp_path: Path):
         log_file = tmp_path / "app.log"
         logger = configure_logging("test.cfg.filehandler", log_file)
-        handler_types = [type(h) for h in logger.handlers]
-        assert logging.handlers.RotatingFileHandler in handler_types
+        assert any(isinstance(h, logging.handlers.RotatingFileHandler) for h in logger.handlers)
 
     def test_no_console_handler_by_default(self, tmp_path: Path):
         log_file = tmp_path / "app.log"
@@ -187,5 +186,33 @@ class TestKeptInAFile:
 
             assert "WARNING made.up: a made-up line" in log_file.read_text(encoding="utf-8")
             assert (kept.maxBytes, kept.backupCount) == (1_000_000, 3)
+        finally:
+            kept.close()
+
+    def test_a_file_another_program_holds_open_as_it_fills_is_written_on_without_a_logging_error(
+            self, tmp_path, capsys):
+        log_file = tmp_path / "shared.log"
+        kept = kept_in_a_file(log_file)
+        kept.maxBytes = 200
+        try:
+            with log_file.open("a", encoding="utf-8"):
+                for n in range(20):
+                    kept.handle(logging.makeLogRecord({"name": "made.up", "levelname": "INFO",
+                                                       "msg": f"made-up line number {n}"}))
+
+            assert "Logging error" not in capsys.readouterr().err
+            assert "made-up line number 19" in log_file.read_text(encoding="utf-8")
+        finally:
+            kept.close()
+
+    def test_the_file_is_let_go_between_lines_so_another_program_can_roll_it_over(self, tmp_path):
+        log_file = tmp_path / "shared.log"
+        kept = kept_in_a_file(log_file)
+        try:
+            kept.handle(logging.makeLogRecord({"name": "made.up", "levelname": "INFO", "msg": "a line"}))
+
+            log_file.replace(tmp_path / "shared.log.1")
+
+            assert "a line" in (tmp_path / "shared.log.1").read_text(encoding="utf-8")
         finally:
             kept.close()
