@@ -2,18 +2,24 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 import types
 import uuid
 from pathlib import Path
 
 import pytest
 
-from app_support import live_session, testing, win32
+from app_support import bell, live_session, testing, win32
 from app_support.live_session import LIVE_SESSION, holding_a_live_session, is_live
 
 HIS_DESKTOP = "WinSta0\\Default"
 A_HIDDEN_DESKTOP = "WinSta0\\ExampleHiddenDesktop"
 A_HANDLE = 0x0000_0002_0000_00A4
+
+
+@pytest.fixture(autouse=True)
+def _a_bell_of_the_tests_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(live_session, "BEGAN", tmp_path / "began")
 
 
 class _Mutexes:
@@ -155,24 +161,37 @@ def test_a_program_started_from_a_checkout_is_found_to_run_from_it(tmp_path, mon
 
 
 def test_a_session_beginning_on_his_desktop_is_heard_the_moment_it_takes_the_mark():
-    heard = []
-    listening = live_session.when_one_begins(lambda: heard.append("began"))
+    heard = threading.Event()
+    listening = live_session.when_one_begins(heard.set, is_held=_Mutexes(held=True).is_held)
     try:
         with _holding(_Mutexes(), HIS_DESKTOP):
-            pass
+            heard.wait()
     finally:
         listening.close()
 
-    assert heard == ["began"]
 
+def test_a_ring_with_no_session_holding_the_mark_is_no_session_beginning():
+    looked, heard = threading.Event(), []
 
-def test_a_session_on_a_hidden_desktop_begins_unheard_since_it_is_no_session_of_his():
-    heard = []
-    listening = live_session.when_one_begins(lambda: heard.append("began"))
+    def nobody_holds_it(_name: str) -> bool:
+        looked.set()
+        return False
+
+    listening = live_session.when_one_begins(lambda: heard.append("began"), is_held=nobody_holds_it)
     try:
-        with _holding(_Mutexes(), A_HIDDEN_DESKTOP):
-            pass
+        bell.ring(live_session.BEGAN)
+        looked.wait()
     finally:
         listening.close()
 
     assert heard == []
+
+
+def test_a_session_on_a_hidden_desktop_rings_nothing_since_it_is_no_session_of_his():
+    listening = bell.ListeningBell(live_session.BEGAN)
+    try:
+        with _holding(_Mutexes(), A_HIDDEN_DESKTOP):
+            pass
+        assert not listening.wait(0)
+    finally:
+        listening.close()
