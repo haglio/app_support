@@ -8,11 +8,10 @@ import time
 from pathlib import Path
 
 import pytest
+from held_files import held_until_the_first_wait_on_it
 
-from app_support import file_channel
 from app_support import origenerator_handoff as handoff
 from app_support.bell import ListeningBell
-from app_support.file_held_alone import held_alone, let_go_of
 from app_support.win32 import process_started
 
 
@@ -105,7 +104,7 @@ class TestTheOffer:
     def test_an_offer_another_program_holds_a_moment_is_withdrawn_once_it_lets_go(
             self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         _write(tmp_path, handoff.OFFER, _this_process())
-        _held_until_the_first_wait_on_it(tmp_path / handoff.OFFER, monkeypatch)
+        held_until_the_first_wait_on_it(tmp_path / handoff.OFFER, monkeypatch)
 
         handoff.withdraw_the_offer(tmp_path)
 
@@ -175,7 +174,7 @@ class TestTheTakeover:
     def test_a_takeover_another_program_holds_a_moment_is_taken_once_it_lets_go(
             self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"])
-        _held_until_the_first_wait_on_it(tmp_path / handoff.TAKEOVER, monkeypatch)
+        held_until_the_first_wait_on_it(tmp_path / handoff.TAKEOVER, monkeypatch)
 
         assert (handoff.take_the_takeover(tmp_path), handoff.a_takeover_waits_in(tmp_path)) == (
             handoff.Takeover(4321, ["--fun-time"]), False)
@@ -239,8 +238,7 @@ class TestALineBeingReplaced:
     def test_a_line_its_writer_holds_for_a_moment_is_read_once_the_writer_lets_go(
             self, tmp_path: Path, monkeypatch, name: str, line: str, read_back):
         _write(tmp_path, name, line)
-        held = held_alone(tmp_path / name)
-        monkeypatch.setattr(file_channel.time, "sleep", lambda seconds: let_go_of(held))
+        held_until_the_first_wait_on_it(tmp_path / name, monkeypatch)
 
         assert read_back(tmp_path)
 
@@ -334,13 +332,3 @@ def _take_once_handed(place: Path) -> None:
         handoff.take_the_takeover(place)
     finally:
         bell.close()
-
-
-def _held_until_the_first_wait_on_it(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    held = [held_alone(path)]
-
-    def let_go_while_waiting(_delay_s: float) -> None:
-        while held:
-            let_go_of(held.pop())
-
-    monkeypatch.setattr(file_channel.time, "sleep", let_go_while_waiting)
