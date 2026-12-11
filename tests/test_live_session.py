@@ -152,3 +152,27 @@ def test_a_program_started_from_a_checkout_is_found_to_run_from_it(tmp_path, mon
     monkeypatch.setitem(sys.modules, "__main__", types.SimpleNamespace(__file__=str(checkout / "the_app" / "app.py")))
 
     assert live_session._checkout_of_this_program() == checkout.resolve()
+
+
+def test_a_session_beginning_on_his_desktop_is_heard_the_moment_it_takes_the_mark():
+    heard = []
+    listening = live_session.when_one_begins(lambda: heard.append("began"))
+    try:
+        with _holding(_Mutexes(), HIS_DESKTOP):
+            pass
+    finally:
+        listening.close()
+
+    assert heard == ["began"]
+
+
+def test_a_session_on_a_hidden_desktop_begins_unheard_since_it_is_no_session_of_his():
+    heard = []
+    listening = live_session.when_one_begins(lambda: heard.append("began"))
+    try:
+        with _holding(_Mutexes(), A_HIDDEN_DESKTOP):
+            pass
+    finally:
+        listening.close()
+
+    assert heard == []
