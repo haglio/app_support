@@ -87,6 +87,22 @@ def test_a_trashed_item_whose_record_does_not_say_is_restored_by_what_its_name_s
     assert library_trash.where_it_was(original) == tmp_path / "items/originals" / PLACE / "video two.mp4"
 
 
+def test_a_trashed_enhanced_copy_whose_record_does_not_say_comes_back_among_the_enhanced_under_a_second_name_too(tmp_path):
+    trashed_beside_one_of_its_name = _filed(tmp_path, "items/trash", "video one_topaz__dup1.mp4")
+
+    assert library_trash.where_it_was(trashed_beside_one_of_its_name) == (
+        tmp_path / "items/enhanced" / PLACE / "video one_topaz.mp4")
+
+
+def test_a_record_that_says_where_the_item_was_outweighs_what_its_name_suggests(tmp_path):
+    original_named_like_an_enhanced_copy = _filed(tmp_path, "items/originals", "video one_enh.mp4")
+    enhanced_named_like_an_original = _filed(tmp_path, "items/enhanced", "image_enhance_00001_.png")
+
+    assert [library_trash.restore(library_trash.to_the_trash(original_named_like_an_enhanced_copy)),
+            library_trash.restore(library_trash.to_the_trash(enhanced_named_like_an_original))] == [
+        original_named_like_an_enhanced_copy, enhanced_named_like_an_original]
+
+
 def test_nothing_is_restored_over_something_already_there(tmp_path):
     kept = _filed(tmp_path, "items/originals", "video one.mp4")
     trashed = _filed(tmp_path, "items/trash", "video one.mp4", text="an earlier one")

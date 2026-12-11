@@ -40,16 +40,17 @@ def where_it_was(trashed: Path) -> Path | None:
     if filed is None or filed.stage != library_layout.TRASH:
         return None
     record, _funscript, _sound = library_layout.kept_for(trashed)
+    name = name_before_trash(trashed.name)
     stage = read_json_or_empty(record).get(TRASHED_FROM)
     if stage not in library_moves.STAGES_A_VERSION_IS_KEPT_IN:
-        stage = library_layout.ENHANCED if _is_an_enhanced_version(trashed) else library_layout.ORIGINALS
-    return library_layout.filed_again(trashed, stage=stage).with_name(name_before_trash(trashed.name))
+        stage = library_layout.ENHANCED if _is_named_as_an_enhanced_copy(name) else library_layout.ORIGINALS
+    return library_layout.filed_again(trashed, stage=stage).with_name(name)
 
 
 def _all_but_where_it_was_trashed_from(remembered: dict) -> dict | None:
     return {key: value for key, value in remembered.items() if key != TRASHED_FROM} or None
 
 
-def _is_an_enhanced_version(item: Path) -> bool:
-    return strip_processing_suffixes(Path(item).stem) != Path(item).stem
+def _is_named_as_an_enhanced_copy(name: str) -> bool:
+    return strip_processing_suffixes(Path(name).stem) != Path(name).stem
 
