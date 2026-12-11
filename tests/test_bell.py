@@ -6,7 +6,14 @@ import sys
 import threading
 from pathlib import Path
 
-from app_support.bell import LISTENERS_PER_PATH, ListeningBell, PublishedFile, bell_name, ring
+from app_support.bell import (
+    LISTENERS_PER_PATH,
+    ListeningBell,
+    PublishedFile,
+    WrittenSinceAsked,
+    bell_name,
+    ring,
+)
 from app_support.file_channel import append_command, publish_whole
 
 
@@ -110,3 +117,27 @@ def test_a_bell_in_the_ringing_process_has_heard_the_ring_by_the_time_ring_retur
     finally:
         listener_may_go_on.set()
         bell.close()
+
+
+def test_a_file_is_taken_as_written_when_first_asked_and_then_only_once_its_bell_rings(tmp_path):
+    path = tmp_path / "status.txt"
+    written = WrittenSinceAsked(path)
+    try:
+        first, again = written(), written()
+        ring(path)
+
+        assert (first, again, written(), written()) == (True, False, True, False)
+    finally:
+        written.close()
+
+
+def test_a_file_whose_bell_cannot_be_heard_is_taken_as_written_each_time_asked(tmp_path):
+    path = tmp_path / "status.txt"
+    others = [ListeningBell(path) for _ in range(LISTENERS_PER_PATH)]
+    written = WrittenSinceAsked(path)
+    try:
+        assert [written() for _ in range(3)] == [True, True, True]
+    finally:
+        written.close()
+        for bell in others:
+            bell.close()
