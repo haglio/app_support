@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 
-from .bell import ListeningBell, ring
+from .bell import WrittenSinceAsked, ring
 from .file_held_alone import opened_alone
 
 _ATTEMPTS_WHILE_HELD = 5
@@ -240,17 +240,13 @@ class CommandInbox:
                  on_news: Callable[[], None] | None = None) -> None:
         self._path = path
         self._consume = consume
-        self._bell = ListeningBell(path, on_ring=on_news)
-        self._unread = True
+        self._written = WrittenSinceAsked(path, on_ring=on_news)
 
     def take(self, **how) -> list[str]:
-        if not (self._unread or self._bell.wait(0) or not self._bell.hears):
-            return []
-        self._unread = False
-        return self._consume(self._path, **how)
+        return self._consume(self._path, **how) if self._written() else []
 
     def close(self) -> None:
-        self._bell.close()
+        self._written.close()
 
 
 def read_flag(path: Path, *, default: bool, logger: logging.Logger | None = None) -> bool:

@@ -132,6 +132,19 @@ class ListeningBell:
             self._rung.set()
 
 
+class WrittenSinceAsked:
+    def __init__(self, path: str | Path, *, on_ring: Callable[[], None] | None = None) -> None:
+        self._bell = ListeningBell(path, on_ring=on_ring)
+        self._asked = False
+
+    def __call__(self) -> bool:
+        first, self._asked = not self._asked, True
+        return first or self._bell.wait(0) or not self._bell.hears
+
+    def close(self) -> None:
+        self._bell.close()
+
+
 class PublishedFile[T]:
     def __init__(self, path: Path, read: Callable[[Path], T], *,
                  on_news: Callable[[], None] | None = None) -> None:
