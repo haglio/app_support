@@ -87,15 +87,38 @@ def test_a_trashed_item_whose_record_does_not_say_is_restored_by_what_its_name_s
     assert library_trash.where_it_was(original) == tmp_path / "items/originals" / PLACE / "video two.mp4"
 
 
-def test_nothing_is_moved_over_something_already_there(tmp_path):
+def test_nothing_is_restored_over_something_already_there(tmp_path):
     kept = _filed(tmp_path, "items/originals", "video one.mp4")
     trashed = _filed(tmp_path, "items/trash", "video one.mp4", text="an earlier one")
 
     with pytest.raises(FileExistsError):
-        library_trash.to_the_trash(kept)
-    with pytest.raises(FileExistsError):
         library_trash.restore(trashed)
     assert (kept.read_text(encoding="utf-8"), trashed.read_text(encoding="utf-8")) == ("a file", "an earlier one")
+
+
+def test_an_item_whose_name_the_trash_holds_goes_in_beside_it_with_what_is_kept_for_it_and_both_come_back(tmp_path):
+    first = _filed(tmp_path, "items/originals", "video one.mp4", text="the first")
+    _filed(tmp_path, "metadata/originals", "video one.json", text='{"title": "First"}')
+    trashed_first = library_trash.to_the_trash(first)
+    second = _filed(tmp_path, "items/originals", "video one.mp4", text="the second")
+    _filed(tmp_path, "metadata/originals", "video one.json", text='{"title": "Second"}')
+    funscript = _filed(tmp_path, "funscripts/non_trash", "video one.funscript", text="the second's script")
+
+    trashed_second = library_trash.to_the_trash(second)
+
+    assert trashed_second == tmp_path / "items/trash" / PLACE / "video one__dup1.mp4"
+    assert [trashed_first.read_text(encoding="utf-8"), trashed_second.read_text(encoding="utf-8")] == [
+        "the first", "the second"]
+    assert json.loads((tmp_path / "metadata/trash" / PLACE / "video one__dup1.json").read_text(encoding="utf-8")) == {
+        "title": "Second", "trashed_from": "originals"}
+    assert (tmp_path / "funscripts/trash" / PLACE / "video one__dup1.funscript").is_file()
+    assert library_trash.restore(trashed_second) == second
+    assert (second.read_text(encoding="utf-8"), funscript.read_text(encoding="utf-8")) == (
+        "the second", "the second's script")
+    assert json.loads((tmp_path / "metadata/originals" / PLACE / "video one.json").read_text(encoding="utf-8")) == {
+        "title": "Second"}
+    second.unlink()
+    assert (library_trash.restore(trashed_first).read_text(encoding="utf-8")) == "the first"
 
 
 def test_only_an_item_filed_in_the_library_goes_to_the_trash_and_only_a_trashed_one_comes_back(tmp_path):

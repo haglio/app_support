@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app_support import library_layout, library_moves
 from app_support.json_store import locked_update, read_json_or_empty
+from app_support.trash_names import name_before_trash, spot_in_trash
 from app_support.video_names import strip_processing_suffixes
 
 TRASHED_FROM = "trashed_from"
@@ -13,9 +14,8 @@ def to_the_trash(item: Path) -> Path:
     filed = library_layout.place_filed_at(item)
     if filed is None or filed.stage == library_layout.TRASH:
         raise ValueError(f"{item} is not an item filed in the library")
-    trashed = library_layout.filed_again(item, stage=library_layout.TRASH)
-    if trashed.exists():
-        raise FileExistsError(f"Something of the same name is in the trash already: {trashed}")
+    in_the_trash = library_layout.filed_again(item, stage=library_layout.TRASH)
+    trashed = spot_in_trash(in_the_trash.parent, in_the_trash.name)
     record_in_the_trash, _funscript, _sound = library_layout.kept_for(trashed)
     library_moves.move_with_what_is_kept_for_it(item, trashed, with_what_its_versions_share=not library_moves.other_versions_of(item))
     locked_update(record_in_the_trash, lambda remembered: {**remembered, TRASHED_FROM: filed.stage})
@@ -43,7 +43,7 @@ def where_it_was(trashed: Path) -> Path | None:
     stage = read_json_or_empty(record).get(TRASHED_FROM)
     if stage not in library_moves.STAGES_A_VERSION_IS_KEPT_IN:
         stage = library_layout.ENHANCED if _is_an_enhanced_version(trashed) else library_layout.ORIGINALS
-    return library_layout.filed_again(trashed, stage=stage)
+    return library_layout.filed_again(trashed, stage=stage).with_name(name_before_trash(trashed.name))
 
 
 def _all_but_where_it_was_trashed_from(remembered: dict) -> dict | None:
