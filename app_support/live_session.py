@@ -10,7 +10,7 @@ from app_support import processes, win32
 from app_support.bell import ListeningBell, ring
 
 LIVE_SESSION = "Local\\Haglio.LiveSession"
-_BEGAN = Path("Haglio.LiveSession.began")
+BEGAN = Path("Haglio.LiveSession.began")
 
 
 def _this_process_desktop() -> str | None:
@@ -32,8 +32,13 @@ def is_live(*, is_held: Callable[[str], bool] = win32.is_mutex_held) -> bool:
     return is_held(LIVE_SESSION)
 
 
-def when_one_begins(then: Callable[[], None]) -> ListeningBell:
-    return ListeningBell(_BEGAN, on_ring=then)
+def when_one_begins(then: Callable[[], None], *,
+                    is_held: Callable[[str], bool] = win32.is_mutex_held) -> ListeningBell:
+    def rung() -> None:
+        if is_live(is_held=is_held):
+            then()
+
+    return ListeningBell(BEGAN, on_ring=rung)
 
 
 @contextmanager
@@ -44,7 +49,7 @@ def holding_a_live_session(*, desktop: Callable[[], str | None] = _this_process_
     his_session = processes.whose(desktop()) == processes.HIS and not _is_a_preview(checkout())
     handle = share(LIVE_SESSION) if his_session else None
     if handle:
-        ring(_BEGAN)
+        ring(BEGAN)
     try:
         yield
     finally:
