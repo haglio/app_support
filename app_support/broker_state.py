@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import json
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .bell import PublishedFile, Wakeup
+from .bell import NewsListener
 from .file_channel import publish_whole
 from .osr2_device import Osr2Mode, Osr2Trouble
 from .processes import is_running
 from .state_files import BROKER_STATE
-from .win32_loader import WIN32_AVAILABLE
 
 
 @dataclass(frozen=True)
@@ -64,46 +62,25 @@ def trouble(state_dir: Path) -> Osr2Trouble | None:
     return _said(state_dir).trouble
 
 
-
-
 class BrokerStateFile:
     def __init__(self, path: Path, *, on_news: Callable[[], None] | None = None) -> None:
         self._path = path
         self._on_news = on_news
-        self._closing = False
-        self._news = Wakeup() if WIN32_AVAILABLE else None
-        self._said = PublishedFile(path, read, on_news=self._heard)
-        self.latest: BrokerState | None = self._said.latest
-        self._ending = None
-        if self._news:
-            self._ending = threading.Thread(target=self._wait_for_the_broker_to_end, daemon=True,
-                                            name="broker ending")
-            self._ending.start()
+        self.latest: BrokerState | None = None
+        self._news = NewsListener(self._heard, paths=[path], process=self._broker, name="broker news")
+        self.latest = read(path)
+        self._news.ring()
+
+    def _broker(self) -> int | None:
+        return self.latest.pid if self.latest else None
 
     def _heard(self) -> None:
-        self._update(self._said.latest)
-        if self._news:
-            self._news.ring()
-
-    def _update(self, state: BrokerState | None) -> None:
-        self.latest = state
+        said = read(self._path)
+        if said == self.latest:
+            return
+        self.latest = said
         if self._on_news is not None:
             self._on_news()
 
-    def _wait_for_the_broker_to_end(self) -> None:
-        while not self._closing:
-            state = self.latest
-            ended = self._news.wait_for_a_ring_or_the_end_of(state.pid if state else None)
-            if ended and not self._closing:
-                self._update(read(self._path))
-
     def close(self) -> None:
-        self._said.close()
-        if not self._news:
-            return
-        self._closing = True
-        self._news.ring()
-        if self._ending is not None:
-            self._ending.join()
         self._news.close()
-        self._news = None

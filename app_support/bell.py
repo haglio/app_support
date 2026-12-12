@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes
+import logging
 import re
 import threading
 import weakref
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Protocol
 
 from .machine_line import first_ready
 from .processes import wait_for_a_handle_or_the_end_of
 from .win32_loader import WIN32_AVAILABLE, load_dll
+
+log = logging.getLogger(__name__)
 
 _kernel32 = load_dll("kernel32", use_last_error=True)
 _kernel32.CreateEventW.restype = ctypes.wintypes.HANDLE
@@ -180,3 +183,49 @@ class Wakeup:
 
     def wait_for_a_ring_or_the_end_of(self, pid: int | None) -> bool:
         return wait_for_a_handle_or_the_end_of(self._handle, pid)
+
+
+class NewsListener:
+    def __init__(self, heard: Callable[[], None], *, name: str, paths: Iterable[str | Path] = (),
+                 process: Callable[[], int | None] = lambda: None) -> None:
+        self._heard = heard
+        self._process = process
+        self._closing = False
+        self._wakeup = Wakeup() if WIN32_AVAILABLE else None
+        self._bells: list[ListeningBell] = []
+        for path in paths:
+            self.listen_to(path)
+        self._thread: threading.Thread | None = None
+        if self._wakeup:
+            self._thread = threading.Thread(target=self._listen, daemon=True, name=name)
+            self._thread.start()
+
+    def listen_to(self, path: str | Path) -> None:
+        self._bells.append(ListeningBell(path, on_ring=self.ring))
+
+    def ring(self) -> None:
+        if self._wakeup and not self._closing:
+            self._wakeup.ring()
+
+    def _listen(self) -> None:
+        while not self._closing:
+            self._wakeup.wait_for_a_ring_or_the_end_of(self._process())
+            if self._closing:
+                return
+            try:
+                self._heard()
+            except Exception:
+                log.exception("Hearing news in %s failed", threading.current_thread().name)
+
+    def close(self) -> None:
+        if self._closing:
+            return
+        for bell in self._bells:
+            bell.close()
+        self._closing = True
+        if self._thread is None:
+            return
+        self._wakeup.ring()
+        if self._thread is not threading.current_thread():
+            self._thread.join()
+        self._wakeup.close()
