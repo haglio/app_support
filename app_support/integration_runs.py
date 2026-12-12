@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from app_support.bell import ring
 from app_support.file_channel import read_whole, write_whole
 from app_support.win32 import process_started
 
@@ -79,8 +80,18 @@ LONGEST_A_RUN_WAITS_AND_RUNS = timedelta(days=1)
 
 def write_run(folder: Path, run: RunRecord) -> Path:
     path = folder / f"{run.joined:{_NAMED_FOR_ITS_JOINING}}-{run.pid}.json"
+    only_seen_again = _is_written_already_but_for_when_it_was_seen(path, run)
     write_whole(path, run.to_json())
+    if not only_seen_again:
+        ring(folder)
     return path
+
+
+def _is_written_already_but_for_when_it_was_seen(path: Path, run: RunRecord) -> bool:
+    try:
+        return replace(read_run(path), seen=run.seen).to_json() == run.to_json()
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 _FILETIME_ZERO = datetime(1601, 1, 1, tzinfo=UTC)
