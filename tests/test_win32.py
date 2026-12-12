@@ -8,6 +8,7 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Callable
+from functools import partial
 
 import pytest
 from eventually import eventually
@@ -1469,6 +1470,41 @@ def test_the_session_s_own_last_input_is_never_in_the_future():
     assert seconds_since_input() >= 0
 
 
+class _WindowsKeepingTheWindowInFrontOnTop:
+    _IN_FRONT, _OURS = 20, 10
+
+    def __init__(self) -> None:
+        self.stack = [self._IN_FRONT, self._OURS]
+        self.topmost: set[int] = set()
+        self.IsWindow = partial(self._is_window)
+        self.GetWindowThreadProcessId = partial(self._owner)
+        self.GetWindowLongPtrW = partial(self._extended_style)
+        self.GetWindow = partial(self._beside)
+        self.SetWindowPos = partial(self._place)
+
+    def _is_window(self, hwnd) -> bool:
+        return hwnd in self.stack
+
+    def _owner(self, _hwnd, pid) -> int:
+        pid._obj.value = os.getpid()
+        return 1
+
+    def _extended_style(self, hwnd, _index) -> int:
+        return 0x8 if hwnd in self.topmost else 0
+
+    def _beside(self, hwnd, which) -> int | None:
+        place = self.stack.index(hwnd) + (1 if which == 2 else -1)
+        return self.stack[place] if 0 <= place < len(self.stack) else None
+
+    def _place(self, hwnd, after, *_rest) -> bool:
+        if after == 0:
+            return True
+        self.topmost = self.topmost | {hwnd} if after == -1 else self.topmost - {hwnd}
+        self.stack.remove(hwnd)
+        self.stack.insert(0, hwnd)
+        return True
+
+
 class _Stacking:
     def __init__(self, on_its_own_desktop) -> None:
         self.on_its_own_desktop = on_its_own_desktop
@@ -1527,6 +1563,13 @@ class TestStackJustAbove:
         assert stacking.stack_just_above(lowest, top) is True
 
         assert stacking.sitting_on(top) == lowest
+
+    def test_it_comes_up_onto_the_window_in_front_which_windows_lets_no_other_program_s_window_past(self):
+        windows = _WindowsKeepingTheWindowInFrontOnTop()
+
+        assert stack_just_above(10, 20, user32=lambda: windows) is True
+
+        assert (windows.stack, windows.topmost) == ([10, 20], set())
 
     def test_over_a_window_kept_on_top_it_is_kept_on_top_too_and_sits_directly_on_it(
             self, stacking, three_windows):
