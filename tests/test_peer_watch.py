@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -273,3 +274,87 @@ def test_without_localappdata_the_marker_lands_under_the_home_directory(tmp_path
 
     assert ran.returncode == 0
     assert len(list(tmp_path.rglob("Widget.txt"))) == 1
+
+
+class _Peer:
+    def __init__(self, environ) -> None:
+        self._environ = environ
+        self._process: subprocess.Popen | None = None
+        self.looked = threading.Semaphore(0)
+        self.launched = threading.Semaphore(0)
+
+    def is_up(self) -> bool:
+        self.looked.release()
+        return self._process is not None and self._process.poll() is None
+
+    def comes_up(self) -> None:
+        self._process = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+        clear_stand_down("Widget", environ=self._environ, pid=self._process.pid)
+
+    def ends(self) -> None:
+        if self._process is not None and self._process.returncode is None:
+            self._process.communicate(b"\n")
+
+    def watched(self, *, interval: float) -> PeerWatch:
+        return PeerWatch(peer_key="Widget", is_up=self.is_up, launch=self.launched.release,
+                         surroundings=Surroundings(interval_seconds=interval, environ=self._environ))
+
+
+@pytest.fixture
+def peer(environ):
+    peer = _Peer(environ)
+    yield peer
+    peer.ends()
+
+
+def test_a_peer_that_ends_is_started_again_with_no_look_at_it_while_it_ran(peer):
+    peer.comes_up()
+    watch = peer.watched(interval=0)
+    watch.start()
+    try:
+        peer.looked.acquire()
+        looked_again_while_it_ran = peer.looked.acquire(blocking=False)
+
+        peer.ends()
+
+        peer.launched.acquire()
+    finally:
+        watch.close()
+
+    assert not looked_again_while_it_ran
+
+
+def test_a_peer_gone_when_the_watch_starts_is_started_at_once_however_long_the_interval(peer):
+    watch = peer.watched(interval=DEFAULT_INTERVAL_SECONDS)
+    watch.start()
+    try:
+        peer.launched.acquire()
+    finally:
+        watch.close()
+
+
+def test_a_peer_stood_down_is_looked_at_again_only_once_it_is_started_again(peer, environ):
+    stand_down("Widget", environ=environ)
+    watch = peer.watched(interval=0)
+    watch.start()
+    try:
+        peer.looked.acquire()
+
+        peer.comes_up()
+
+        peer.looked.acquire()
+        peer.ends()
+        peer.launched.acquire()
+    finally:
+        watch.close()
+
+
+def test_a_watch_closed_while_its_peer_runs_ends_without_starting_anything(peer):
+    peer.comes_up()
+    watch = peer.watched(interval=0)
+    watch.start()
+    peer.looked.acquire()
+
+    watch.close()
+
+    assert not peer.launched.acquire(blocking=False)
