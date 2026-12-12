@@ -30,6 +30,7 @@ pytest_make_collect_report  # app_support/shipped_tests.py
 pytest_ignore_collect  # app_support/shipped_tests.py
 _getobj  # app_support/shipped_tests.py, how pytest asks a Module it collects for its module
 pytest_plugins  # app_support/{sanitize,clocks}/pytest_plugin.py, read off the module as it is registered
+_a_bell_of_the_tests_own  # tests/test_live_session.py, an autouse fixture pytest calls
 no_cov_on_fail  # app_support/coverage_gate.py, set on pytest-cov's own namespace
 
 # --- the standard library's http.server (it calls these by name, never our code) ---
