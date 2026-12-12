@@ -77,7 +77,6 @@ def is_stood_down(key: str, *, environ: Mapping[str, str] = os.environ) -> bool:
 @dataclass(frozen=True)
 class Surroundings:
     interval_seconds: float = DEFAULT_INTERVAL_SECONDS
-    now: Callable[[], float] = time.monotonic
     environ: Mapping[str, str] = field(default_factory=lambda: os.environ)
 
 
@@ -104,10 +103,8 @@ class PeerWatch:
         self._is_up = is_up
         self._launch = launch
         self._interval = surroundings.interval_seconds
-        self._now = surroundings.now
         self._log = logger or log
         self._environ = surroundings.environ
-        self._checked_at: float | None = None
         self._bell: ListeningBell | None = None
         self._woken: Wakeup | None = None
         self._watching: threading.Thread | None = None
@@ -146,15 +143,6 @@ class PeerWatch:
         if pid is not None and not is_running(pid):
             return True
         return self._woken.wait_for_a_ring_or_the_end_of(pid)
-
-    def _is_due(self) -> bool:
-        return self._checked_at is None or self._now() - self._checked_at >= self._interval
-
-    def tick(self) -> None:
-        if not self._is_due():
-            return
-        self._checked_at = self._now()
-        self.start_it_if_it_is_gone()
 
     def start_it_if_it_is_gone(self) -> _Found:
         try:
