@@ -9,6 +9,7 @@ from pathlib import Path
 from app_support.bell import (
     LISTENERS_PER_PATH,
     ListeningBell,
+    NewsListener,
     PublishedFile,
     WrittenSinceAsked,
     bell_name,
@@ -141,3 +142,67 @@ def test_a_file_whose_bell_cannot_be_heard_is_taken_as_written_each_time_asked(t
         written.close()
         for bell in others:
             bell.close()
+
+
+class _Heard:
+    def __init__(self) -> None:
+        self.times = threading.Semaphore(0)
+
+    def __call__(self) -> None:
+        self.times.release()
+
+
+def test_one_listener_hears_every_path_it_was_given_and_one_it_is_given_later(tmp_path):
+    heard = _Heard()
+    listener = NewsListener(heard, paths=[tmp_path / "first", tmp_path / "second"], name="test")
+    try:
+        ring(tmp_path / "first")
+        heard.times.acquire()
+        ring(tmp_path / "second")
+        heard.times.acquire()
+        listener.listen_to(tmp_path / "third")
+        ring(tmp_path / "third")
+        heard.times.acquire()
+    finally:
+        listener.close()
+
+
+def test_a_listener_hears_the_process_it_names_end(tmp_path):
+    running = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    watched = [running.pid]
+    heard = _Heard()
+
+    def ended() -> None:
+        watched[0] = None
+        heard()
+
+    listener = NewsListener(ended, process=lambda: watched[0], name="test")
+    try:
+        running.communicate(b"\n")
+        heard.times.acquire()
+    finally:
+        listener.close()
+
+
+def test_a_listener_may_be_closed_by_what_it_calls(tmp_path):
+    closed = threading.Event()
+
+    def heard() -> None:
+        listener.close()
+        closed.set()
+
+    listener = NewsListener(heard, name="test")
+
+    listener.ring()
+
+    closed.wait()
+
+
+def test_a_closed_listener_calls_nothing_more(tmp_path):
+    heard = _Heard()
+    listener = NewsListener(heard, paths=[tmp_path / "first"], name="test")
+
+    listener.close()
+    ring(tmp_path / "first")
+
+    assert not heard.times.acquire(blocking=False)
