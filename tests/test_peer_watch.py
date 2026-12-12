@@ -24,28 +24,13 @@ def environ(tmp_path):
     return {"LOCALAPPDATA": str(tmp_path)}
 
 
-class _Clock:
-    def __init__(self):
-        self.seconds = 0.0
-
-    def __call__(self) -> float:
-        return self.seconds
-
-    def advance(self, seconds: float) -> None:
-        self.seconds += seconds
-
-
-def _watch(*, up, launches, environ, clock=None, interval=None):
-    kwargs = {}
-    if interval is not None:
-        kwargs["interval_seconds"] = interval
+def _watch(*, up, launches, environ):
     return PeerWatch(
         peer_key="Widget",
         is_up=up,
         launch=lambda: launches.append("launched"),
-        surroundings=Surroundings(now=clock or _Clock(), environ=environ, **kwargs),
+        surroundings=Surroundings(environ=environ),
     )
-
 
 
 def test_a_key_nobody_stood_down_is_not_stood_down(environ):
@@ -114,11 +99,10 @@ def test_a_marker_that_cannot_be_written_does_not_take_the_quit_down(tmp_path):
     assert is_stood_down("Widget", environ={"LOCALAPPDATA": str(blocker)}) is False
 
 
-
 def test_a_peer_that_is_up_is_left_alone(environ):
     launches: list[str] = []
 
-    _watch(up=lambda: True, launches=launches, environ=environ).tick()
+    _watch(up=lambda: True, launches=launches, environ=environ).start_it_if_it_is_gone()
 
     assert launches == []
 
@@ -126,7 +110,7 @@ def test_a_peer_that_is_up_is_left_alone(environ):
 def test_a_peer_that_is_gone_is_started_never_killed_since_a_kill_cannot_be_taken_back_and_a_duplicate_only_exits(environ):
     launches: list[str] = []
 
-    _watch(up=lambda: False, launches=launches, environ=environ).tick()
+    _watch(up=lambda: False, launches=launches, environ=environ).start_it_if_it_is_gone()
 
     assert launches == ["launched"]
 
@@ -135,7 +119,7 @@ def test_a_peer_that_was_stood_down_is_left_gone(environ):
     launches: list[str] = []
     stand_down("Widget", environ=environ)
 
-    _watch(up=lambda: False, launches=launches, environ=environ).tick()
+    _watch(up=lambda: False, launches=launches, environ=environ).start_it_if_it_is_gone()
 
     assert launches == []
 
@@ -145,72 +129,9 @@ def test_a_stand_down_that_was_cleared_stops_holding_the_peer_down_as_launching_
     stand_down("Widget", environ=environ)
     clear_stand_down("Widget", environ=environ)
 
-    _watch(up=lambda: False, launches=launches, environ=environ).tick()
+    _watch(up=lambda: False, launches=launches, environ=environ).start_it_if_it_is_gone()
 
     assert launches == ["launched"]
-
-
-
-def test_the_first_tick_checks_rather_than_waiting_out_an_interval(environ):
-    checks: list[str] = []
-    clock = _Clock()
-    watch = _watch(
-        up=lambda: checks.append("asked") or True, launches=[],
-        environ=environ, clock=clock, interval=60.0,
-    )
-
-    watch.tick()
-
-    assert checks == ["asked"]
-
-
-def test_ticks_inside_the_interval_do_not_check_again(environ):
-    checks: list[str] = []
-    clock = _Clock()
-    watch = _watch(
-        up=lambda: checks.append("asked") or True, launches=[],
-        environ=environ, clock=clock, interval=60.0,
-    )
-
-    watch.tick()
-    clock.advance(59.0)
-    watch.tick()
-
-    assert checks == ["asked"]
-
-
-def test_a_tick_once_the_interval_has_passed_checks_again(environ):
-    checks: list[str] = []
-    clock = _Clock()
-    watch = _watch(
-        up=lambda: checks.append("asked") or True, launches=[],
-        environ=environ, clock=clock, interval=60.0,
-    )
-
-    watch.tick()
-    clock.advance(60.0)
-    watch.tick()
-
-    assert checks == ["asked", "asked"]
-
-
-def test_the_default_interval_is_the_shared_one_a_quarter_hour_cheap_to_check_and_the_most_work_lost(environ):
-    checks: list[str] = []
-    clock = _Clock()
-    watch = _watch(
-        up=lambda: checks.append("asked") or True, launches=[],
-        environ=environ, clock=clock,
-    )
-
-    watch.tick()
-    clock.advance(DEFAULT_INTERVAL_SECONDS - 1)
-    watch.tick()
-    clock.advance(1)
-    watch.tick()
-
-    assert checks == ["asked", "asked"]
-    assert DEFAULT_INTERVAL_SECONDS == 15 * 60
-
 
 
 def test_a_liveness_check_that_raises_does_not_reach_the_caller(environ, caplog):
@@ -220,7 +141,7 @@ def test_a_liveness_check_that_raises_does_not_reach_the_caller(environ, caplog)
         raise OSError("the mutex namespace is unavailable")
 
     with caplog.at_level(logging.ERROR):
-        _watch(up=explode, launches=launches, environ=environ).tick()
+        _watch(up=explode, launches=launches, environ=environ).start_it_if_it_is_gone()
 
     assert launches == []
     assert "Peer watch for Widget failed" in caplog.text
@@ -232,35 +153,13 @@ def test_a_launcher_that_raises_does_not_reach_the_caller(environ, caplog):
 
     watch = PeerWatch(
         peer_key="Widget", is_up=lambda: False, launch=explode,
-        surroundings=Surroundings(now=_Clock(), environ=environ),
+        surroundings=Surroundings(environ=environ),
     )
 
     with caplog.at_level(logging.ERROR):
-        watch.tick()
+        watch.start_it_if_it_is_gone()
 
     assert "Peer watch for Widget failed" in caplog.text
-
-
-def test_a_launcher_that_always_fails_is_retried_on_the_interval_not_every_beat(environ):
-    attempts: list[str] = []
-    clock = _Clock()
-
-    def explode():
-        attempts.append("tried")
-        raise FileNotFoundError("the launcher has been renamed")
-
-    watch = PeerWatch(
-        peer_key="Widget", is_up=lambda: False, launch=explode,
-        surroundings=Surroundings(interval_seconds=60.0, now=clock, environ=environ),
-    )
-
-    watch.tick()
-    beats_enough_for_the_interval_to_come_round_once = 20
-    for _ in range(beats_enough_for_the_interval_to_come_round_once):
-        clock.advance(5.0)
-        watch.tick()
-
-    assert attempts == ["tried", "tried"]
 
 
 def test_without_localappdata_the_marker_lands_under_the_home_directory(tmp_path):
@@ -358,3 +257,20 @@ def test_a_watch_closed_while_its_peer_runs_ends_without_starting_anything(peer)
     watch.close()
 
     assert not peer.launched.acquire(blocking=False)
+
+
+def test_a_launcher_that_fails_is_tried_again_after_the_interval(environ):
+    tried = threading.Semaphore(0)
+
+    def explode():
+        tried.release()
+        raise FileNotFoundError("the launcher has been renamed")
+
+    watch = PeerWatch(peer_key="Widget", is_up=lambda: False, launch=explode,
+                      surroundings=Surroundings(interval_seconds=0, environ=environ))
+    watch.start()
+    try:
+        tried.acquire()
+        tried.acquire()
+    finally:
+        watch.close()
