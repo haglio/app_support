@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -31,6 +32,24 @@ def test_a_run_written_down_reads_back_as_it_was_written(tmp_path: Path):
     integration_runs.write_run(tmp_path, finished)
 
     assert integration_runs.read_runs(tmp_path) == [finished]
+
+
+def test_a_run_that_joins_gets_the_machine_or_ends_rings_its_folders_bell_and_one_only_seen_again_does_not(
+        tmp_path: Path, monkeypatch):
+    rung = []
+    monkeypatch.setattr(integration_runs, "ring", rung.append)
+    rings_at_each_write = []
+
+    for run in (joined := a_run(seen=JOINED),
+                seen_again := replace(joined, seen=JOINED + timedelta(seconds=15)),
+                going := replace(seen_again, got_the_machine=JOINED + timedelta(minutes=3, microseconds=7)),
+                going_on := replace(going, seen=JOINED + timedelta(minutes=4)),
+                replace(going_on, ended=JOINED + timedelta(minutes=9), exit_code=0)):
+        integration_runs.write_run(tmp_path, run)
+        rings_at_each_write.append(list(rung))
+        rung.clear()
+
+    assert rings_at_each_write == [[tmp_path], [], [tmp_path], [], [tmp_path]]
 
 
 def test_a_run_reads_back_from_the_file_it_was_written_to(tmp_path: Path):
