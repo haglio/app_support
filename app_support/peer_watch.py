@@ -135,7 +135,7 @@ class PeerWatch:
             self._bell.wait(0)
             if self._closing:
                 return
-            found = self._start_it_if_it_is_gone()
+            found = self.start_it_if_it_is_gone()
             if found is _Found.STOOD_DOWN:
                 self._bell.wait(None)
             elif found is _Found.GONE or self._it_ended():
@@ -154,9 +154,9 @@ class PeerWatch:
         if not self._is_due():
             return
         self._checked_at = self._now()
-        self._start_it_if_it_is_gone()
+        self.start_it_if_it_is_gone()
 
-    def _start_it_if_it_is_gone(self) -> _Found:
+    def start_it_if_it_is_gone(self) -> _Found:
         try:
             if self._is_up():
                 return _Found.UP

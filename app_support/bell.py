@@ -5,10 +5,11 @@ import ctypes.wintypes
 import re
 import threading
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
+from .machine_line import first_ready
 from .processes import wait_for_a_handle_or_the_end_of
 from .win32_loader import WIN32_AVAILABLE, load_dll
 
@@ -172,6 +173,10 @@ class Wakeup:
 
     def close(self) -> None:
         _kernel32.CloseHandle(self._handle)
+
+    def wait_for_a_ring_or_one_of(self, handles: Sequence[int]) -> int | None:
+        ready = first_ready([self._handle, *handles], None)
+        return ready - 1 if ready else None
 
     def wait_for_a_ring_or_the_end_of(self, pid: int | None) -> bool:
         return wait_for_a_handle_or_the_end_of(self._handle, pid)
