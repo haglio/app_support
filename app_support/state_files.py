@@ -2,7 +2,6 @@ from __future__ import annotations
 
 BROKER_CMD = "broker_cmd.txt"
 
-BROKER_HEARTBEAT = "broker_heartbeat.txt"
 
 BROKER_MODE = "broker_mode.txt"
 

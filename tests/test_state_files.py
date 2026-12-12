@@ -45,18 +45,6 @@ class TestTheBrokersCommandFile:
         assert consume_command_file(path) == []
 
 
-class TestTheBrokersHeartbeat:
-    def test_what_the_broker_stamps_is_the_age_fun_time_reads(self, tmp_path: Path):
-        path = tmp_path / state_files.BROKER_HEARTBEAT
-
-        assert publish_stamp(path, 100.0)
-
-        assert stamp_age(path, now=102.5) == 2.5
-
-    def test_a_broker_that_never_ran_reads_as_never(self, tmp_path: Path):
-        assert stamp_age(tmp_path / state_files.BROKER_HEARTBEAT, now=100.0) is None
-
-
 @pytest.mark.parametrize("name", [state_files.OSR2_SERIAL_RX, state_files.OSR2_SERIAL_TX])
 class TestTheLastWordsFromAndToTheDevice:
     def test_what_the_broker_stamps_is_the_age_the_session_reads(self, tmp_path: Path, name: str):
@@ -116,7 +104,6 @@ class TestGenausChannel:
 def test_a_name_never_changes_because_a_writer_started_before_the_change_keeps_the_old_one():
     assert _NAMES == {
         "BROKER_CMD": "broker_cmd.txt",
-        "BROKER_HEARTBEAT": "broker_heartbeat.txt",
         "BROKER_MODE": "broker_mode.txt",
         "BROKER_STATE": "broker_state.txt",
         "OSR2_SERIAL_RX": "osr2_serial_rx.txt",
