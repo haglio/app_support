@@ -855,8 +855,9 @@ def _input_queue_shared(user, other_thread: int, this_thread: int):
 
 _GW_HWNDNEXT, _GW_HWNDPREV = 2, 3
 _GWL_EXSTYLE, _WS_EX_TOPMOST = -20, 0x0008
-_HWND_TOP, _HWND_TOPMOST, _HWND_NOTOPMOST = 0, -1, -2
+_HWND_TOPMOST, _HWND_NOTOPMOST = -1, -2
 _SWP_NOSIZE, _SWP_NOMOVE, _SWP_NOACTIVATE, _SWP_NOOWNERZORDER = 0x0001, 0x0002, 0x0010, 0x0200
+_STACKING = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_NOOWNERZORDER
 
 
 def _of_this_program(user, hwnd: int) -> bool:
@@ -870,6 +871,12 @@ def _kept_on_top(user, hwnd: int) -> bool:
     return bool(style(hwnd, _GWL_EXSTYLE) & _WS_EX_TOPMOST)
 
 
+def _raise_over_every_window_not_on_top(place, hwnd: int) -> bool:
+    # Windows answers HWND_TOP with success and leaves the window under another program's window in front.
+    return bool(place(hwnd, _HWND_TOPMOST, 0, 0, 0, 0, _STACKING)
+                and place(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0, _STACKING))
+
+
 def stack_just_above(own: int, beneath: int, *, user32=_user32) -> bool:
     """Put this program's window *own* directly on *beneath* in Windows' stacking, kept on top exactly when *beneath* is, so a window that covers *beneath* covers *own* too."""
     user = user32()
@@ -878,18 +885,19 @@ def stack_just_above(own: int, beneath: int, *, user32=_user32) -> bool:
     window_at = _declare(user, "GetWindow", wintypes.HWND, wintypes.HWND, wintypes.UINT)
     place = _declare(user, "SetWindowPos", wintypes.BOOL, wintypes.HWND, wintypes.HWND,
                      ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT)
-    flags = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_NOOWNERZORDER
     on_top = _kept_on_top(user, beneath)
     if _kept_on_top(user, own) != on_top:
-        place(own, _HWND_TOPMOST if on_top else _HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        place(own, _HWND_TOPMOST if on_top else _HWND_NOTOPMOST, 0, 0, 0, 0, _STACKING)
     elif (window_at(own, _GW_HWNDNEXT) or 0) == beneath:
         return True
     above = window_at(beneath, _GW_HWNDPREV) or 0
     if above == own:
         return True
-    if not above or _kept_on_top(user, above) != on_top:
-        above = _HWND_TOPMOST if on_top else _HWND_TOP
-    return bool(place(own, above, 0, 0, 0, 0, flags))
+    if above and _kept_on_top(user, above) == on_top:
+        return bool(place(own, above, 0, 0, 0, 0, _STACKING))
+    if on_top:
+        return bool(place(own, _HWND_TOPMOST, 0, 0, 0, 0, _STACKING))
+    return _raise_over_every_window_not_on_top(place, own)
 
 
 _GA_ROOT = 2
@@ -897,7 +905,6 @@ _GW_OWNER = 4
 _WS_EX_TOOLWINDOW, _WS_EX_APPWINDOW = 0x00000080, 0x00040000
 _SWP_NOZORDER, _SWP_FRAMECHANGED = 0x0004, 0x0020
 _SW_SHOWNOACTIVATE = 4
-_STACKING = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_NOOWNERZORDER
 
 class Win32Windows:
     def __init__(self, *, user32=_user32, ole32=_ole32) -> None:
@@ -985,8 +992,7 @@ class Win32Windows:
         self._place(hwnd, above, 0, 0, 0, 0, _STACKING)
 
     def raise_over_every_window_not_on_top(self, hwnd: int) -> None:
-        self._place(hwnd, _HWND_TOPMOST, 0, 0, 0, 0, _STACKING)
-        self._place(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0, _STACKING)
+        _raise_over_every_window_not_on_top(self._place, hwnd)
 
 
 EVENT_SYSTEM_FOREGROUND = 0x0003
