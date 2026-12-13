@@ -5,6 +5,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
@@ -18,15 +19,19 @@ logger = logging.getLogger(__name__)
 
 READ_AHEAD_CHUNKS = 8
 FILES_READ_AHEAD_AT_ONCE = 8
+AN_UNREACHABLE_PCLOUD_IS_ASKED_AGAIN_EVERY_S = 0.5
+AN_UNREACHABLE_PCLOUD_IS_WAITED_FOR_S = 30
 _A_LOCAL_COPY_IS_SENT_THIS_MUCH_AT_A_TIME = 1024 * 1024
 _MEGABYTE = 1024 * 1024
+_ThePlayerLeft = ConnectionError
 
 
 class LoopbackServer:
     def __init__(self, fetcher: Fetcher, *, chunk_bytes: int = CHUNK_BYTES,
                  local_copy_of: Callable[[str], Path | None] = lambda _cloud_path: None,
-                 now: Callable[[], float] = time.monotonic) -> None:
-        self._fetcher, self._chunk_bytes, self._local_copy_of, self._now = fetcher, chunk_bytes, local_copy_of, now
+                 now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> None:
+        self._fetcher, self._chunk_bytes, self._local_copy_of = fetcher, chunk_bytes, local_copy_of
+        self._now, self._sleep = now, sleep
         self._read_ahead: OrderedDict[str, None] = OrderedDict()
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(self))
@@ -44,14 +49,22 @@ class LoopbackServer:
         return f"http://127.0.0.1:{self._server.server_port}/{quote(cloud_path.lstrip('/'))}"
 
     def answer(self, handler: BaseHTTPRequestHandler, cloud_path: str) -> None:
+        with suppress(_ThePlayerLeft):
+            self._answer(handler, cloud_path)
+
+    def _answer(self, handler: BaseHTTPRequestHandler, cloud_path: str) -> None:
         began = self._now()
         try:
-            entry = self._fetcher.entry(cloud_path)
+            entry = self._entry_once_pcloud_is_reached(cloud_path, give_up_at=began + AN_UNREACHABLE_PCLOUD_IS_WAITED_FOR_S)
         except NotInPCloud:
             self._answer_from_this_computer(handler, self._local_copy_of(cloud_path))
             return
         except PCloudRefused as refused:
             handler.send_error(502, str(refused))
+            return
+        except OSError as unreached:
+            logger.warning("Could not reach pCloud to open %s for its player: %s", cloud_path, unreached)
+            handler.send_error(503, "pCloud could not be reached")
             return
         start, stop = _begun(handler, entry.size)
         sent = {True: 0, False: 0}
@@ -66,16 +79,22 @@ class LoopbackServer:
                 logger.warning("Could not fetch %s for its player: %s", entry.path, failed)
                 return
             piece = data[max(start, begins) - begins:min(stop, begins + len(data)) - begins]
-            try:
-                handler.wfile.write(piece)
-            except OSError:
-                return
+            handler.wfile.write(piece)
             if first_byte_after_s is None:
                 first_byte_after_s = self._now() - began
             sent[held] += len(piece)
         logger.info("pCloud gave %s bytes %d-%d: %.1f MB from the cache, %.1f MB fetched, the first byte after %d ms",
                     entry.path.rsplit("/", 1)[-1], start, stop - 1, sent[True] / _MEGABYTE, sent[False] / _MEGABYTE,
                     round((first_byte_after_s or 0.0) * 1000))
+
+    def _entry_once_pcloud_is_reached(self, cloud_path: str, *, give_up_at: float) -> Entry:
+        while True:
+            try:
+                return self._fetcher.entry(cloud_path)
+            except OSError:
+                if self._now() >= give_up_at:
+                    raise
+                self._sleep(AN_UNREACHABLE_PCLOUD_IS_ASKED_AGAIN_EVERY_S)
 
     @staticmethod
     def _answer_from_this_computer(handler: BaseHTTPRequestHandler, local: Path | None) -> None:
@@ -87,10 +106,7 @@ class LoopbackServer:
             file.seek(start)
             while start < stop:
                 piece = file.read(min(_A_LOCAL_COPY_IS_SENT_THIS_MUCH_AT_A_TIME, stop - start))
-                try:
-                    handler.wfile.write(piece)
-                except OSError:
-                    return
+                handler.wfile.write(piece)
                 start += len(piece)
 
     def _plan_what_follows(self, entry: Entry, index: int) -> None:
