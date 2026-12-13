@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 
 from app_support import library_trash
+from app_support.testing import give_the_trash_a_place_in_pcloud, link_the_vr_videos_to_pcloud
 
 PLACE = "videos/2D/portrait/AI/origenerator/a_workflow"
 CUT = "flicks/2D/landscape/non_AI/genaumacher/other"
+VR = "videos/VR/equirect_180_sbs/non_AI/full/a_site"
 
 
 def _filed(library: Path, tree_and_stage: str, name: str, place: str = PLACE, text: str = "a file") -> Path:
@@ -137,3 +139,83 @@ def test_only_an_item_in_the_trash_is_deleted_for_good(tmp_path):
     with pytest.raises(ValueError, match="not in the library's trash"):
         library_trash.delete_for_good(kept)
     assert kept.is_file()
+
+
+@pytest.fixture
+def library_with_its_vr_videos_in_pcloud(tmp_path, monkeypatch) -> Path:
+    give_the_trash_a_place_in_pcloud(tmp_path, monkeypatch)
+    link_the_vr_videos_to_pcloud(tmp_path)
+    return tmp_path
+
+
+def test_a_video_linked_to_pcloud_goes_to_the_trash_in_pcloud_and_its_record_to_the_librarys(
+        library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+    video = _filed(library, "items/originals", "video one.mp4", VR)
+    _filed(library, "metadata/originals", "video one.json", VR, text='{"title": "Video One"}')
+
+    trashed = library_trash.to_the_trash(video)
+
+    assert trashed == library / "pcloud/trash/items/trash" / VR / "video one.mp4"
+    assert (trashed.is_file(), video.exists()) == (True, False)
+    assert json.loads((library / "metadata/trash" / VR / "video one.json").read_text(encoding="utf-8")) == {
+        "title": "Video One", "trashed_from": "originals"}
+
+
+def test_restoring_a_video_from_the_trash_in_pcloud_puts_it_back_through_its_link(
+        library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+    video = _filed(library, "items/originals", "video one.mp4", VR)
+    script = _filed(library, "funscripts/non_trash", "video one.funscript", VR)
+
+    trashed = library_trash.to_the_trash(video)
+    where, script_waited = library_trash.where_it_was(trashed), script.exists()
+    library_trash.restore(trashed)
+
+    assert (where, script_waited) == (video, False)
+    assert (video.is_file(), script.is_file(), trashed.exists()) == (True, True, False)
+
+
+def test_deleting_a_video_in_the_trash_in_pcloud_for_good_takes_all_that_was_kept_for_it(
+        library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+    video = _filed(library, "items/originals", "video one.mp4", VR)
+    _filed(library, "metadata/originals", "video one.json", VR, text="{}")
+    _filed(library, "funscripts/non_trash", "video one.funscript", VR)
+
+    library_trash.delete_for_good(library_trash.to_the_trash(video))
+
+    assert [left.name for left in library.rglob("video one*")] == []
+
+
+def test_a_version_waiting_in_the_trash_in_pcloud_keeps_the_funscript_it_shares(
+        library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+    in_pcloud = library_trash.to_the_trash(_filed(library, "items/originals", "video one.mp4", VR))
+    in_the_library = _filed(library, "items/trash", "video one_topaz.mp4", VR)
+    script = _filed(library, "funscripts/trash", "video one.funscript", VR)
+
+    library_trash.delete_for_good(in_the_library)
+    assert (in_pcloud.is_file(), script.is_file()) == (True, True)
+
+    library_trash.delete_for_good(in_pcloud)
+    assert (in_pcloud.exists(), script.exists()) == (False, False)
+
+
+def test_a_video_kept_in_the_library_itself_goes_to_the_librarys_trash_though_pcloud_has_one(
+        library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+
+    trashed = library_trash.to_the_trash(_filed(library, "items/originals", "video one.mp4"))
+
+    assert trashed == library / "items/trash" / PLACE / "video one.mp4"
+
+
+def test_two_items_of_one_name_never_wait_in_both_trashes(library_with_its_vr_videos_in_pcloud):
+    library = library_with_its_vr_videos_in_pcloud
+    _filed(library, "items/trash", "video one.mp4", VR)
+    video = _filed(library, "items/originals", "video one.mp4", VR)
+
+    with pytest.raises(FileExistsError):
+        library_trash.to_the_trash(video)
+    assert video.is_file()

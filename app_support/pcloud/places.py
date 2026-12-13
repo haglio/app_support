@@ -6,9 +6,25 @@ from pathlib import Path
 
 from app_support.mirrored_tree import relative_under
 
+LONG_PATH_PREFIX = "\\\\?\\"
+
 
 def where_pcloud_drive_shows_pcloud() -> tuple[Path, ...]:
     return Path("P:/"), Path.home() / "pCloud Drive"
+
+
+def on_one_of(folder: Path, drives: Sequence[Path]) -> bool:
+    return any(relative_under(folder, drive, ask_the_disk=False) is not None for drive in drives)
+
+
+def where_its_links_lead(folder: Path, *, stop_at: Sequence[Path]) -> Path:
+    if on_one_of(folder, stop_at):
+        return folder
+    for place in reversed((folder, *folder.parents)):
+        if os.path.isjunction(place) or os.path.islink(place):
+            target = Path(os.readlink(place).removeprefix(LONG_PATH_PREFIX))
+            return where_its_links_lead(target / folder.relative_to(place), stop_at=stop_at)
+    return folder
 
 
 def library_in_pcloud(root: Path, *, pcloud_drives: Sequence[Path] | None = None) -> str:

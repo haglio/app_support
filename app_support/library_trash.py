@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app_support import library_layout, library_moves
 from app_support.json_store import locked_update, read_json_or_empty
+from app_support.pcloud.places import where_its_links_lead, where_pcloud_drive_shows_pcloud
 from app_support.video_names import strip_processing_suffixes
 
 TRASHED_FROM = "trashed_from"
@@ -13,13 +14,19 @@ def to_the_trash(item: Path) -> Path:
     filed = library_layout.place_filed_at(item)
     if filed is None or filed.stage == library_layout.TRASH:
         raise ValueError(f"{item} is not an item filed in the library")
-    trashed = library_layout.filed_again(item, stage=library_layout.TRASH)
-    if trashed.exists():
-        raise FileExistsError(f"Something of the same name is in the trash already: {trashed}")
+    places = library_layout.everywhere_filed(library_layout.filed_again(item, stage=library_layout.TRASH))
+    for taken in places:
+        if taken.exists():
+            raise FileExistsError(f"Something of the same name is in the trash already: {taken}")
+    trashed = places[-1 if _is_linked_to_pcloud(item) else 0]
     record_in_the_trash, _funscript, _sound = library_layout.kept_for(trashed)
     library_moves.move_with_what_is_kept_for_it(item, trashed, with_what_its_versions_share=not library_moves.other_versions_of(item))
     locked_update(record_in_the_trash, lambda remembered: {**remembered, TRASHED_FROM: filed.stage})
     return trashed
+
+
+def _is_linked_to_pcloud(item: Path) -> bool:
+    return where_its_links_lead(item.parent, stop_at=where_pcloud_drive_shows_pcloud()) != item.parent
 
 
 def restore(trashed: Path) -> Path:

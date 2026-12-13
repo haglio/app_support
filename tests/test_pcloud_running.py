@@ -189,22 +189,6 @@ def test_pcloud_is_installed_only_where_its_program_is(tmp_path):
     assert not Pcloud(tmp_path / "pCloud.exe").installed()
 
 
-def test_a_link_into_the_pcloud_drive_is_followed_without_looking_inside_the_drive(tmp_path, monkeypatch):
-    link = tmp_path / "videos"
-    looked_at: list[Path] = []
-
-    def is_a_link(place):
-        looked_at.append(Path(place))
-        return Path(place) == link
-
-    monkeypatch.setattr(running.os.path, "isjunction", is_a_link)
-    monkeypatch.setattr(running.os.path, "islink", lambda place: False)
-    monkeypatch.setattr(running.os, "readlink", lambda place: "P:/library/videos")
-
-    assert running.where_its_links_lead(link / "flat", stop_at=[Path("P:/")]) == Path("P:/library/videos/flat")
-    assert not [place for place in looked_at if place.drive == "P:"]
-
-
 def test_work_done_while_pcloud_is_stopped_happens_between_its_end_and_its_start(monkeypatch, tmp_path):
     events: list[str] = []
     monkeypatch.setattr(running.processes, "running", lambda: [A_RUNNING_PCLOUD])

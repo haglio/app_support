@@ -5,7 +5,7 @@ from dataclasses import asdict, astuple, dataclass, fields, replace
 from itertools import product
 from pathlib import Path, PurePath
 
-from app_support import funscript, mirrored_tree
+from app_support import funscript, haglio_settings, mirrored_tree
 from app_support.video_names import strip_processing_suffixes
 
 ITEMS = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
@@ -81,8 +81,7 @@ def sent_copy_of(original: Path) -> Path | None:
 
 
 def kept_for(item: Path) -> tuple[Path | None, Path | None, Path | None]:
-    found = _library_tree_and_place_of(item)
-    record = None if found is None else mirrored_tree.record_path(item, found[0] / METADATA)
+    record = _filed(item, tree=METADATA, name=f"{Path(item).stem}.json")
     return (record, funscript_of(item), sound_of(item))
 
 
@@ -123,8 +122,20 @@ def _library_tree_and_place_of(file: PurePath) -> tuple[Path, str, Place] | None
     for at, folder in enumerate(folders):
         layers = folders[at + 1:at + 1 + len(fields(Place))]
         if len(layers) == len(fields(Place)) and layers[0] in _STAGES.get(folder, ()):
-            return Path(*folders[:at]), folder, Place(*layers)
+            holding = Path(*folders[:at])
+            return _library_trashing_to(holding) if layers[0] == TRASH else holding, folder, Place(*layers)
     return None
+
+
+def _library_trashing_to(holding: Path) -> Path:
+    return Path(haglio_settings.value("library_root")) if holding == haglio_settings.trash_in_pcloud() else holding
+
+
+def everywhere_filed(in_the_library: Path) -> tuple[Path, ...]:
+    in_pcloud, library = haglio_settings.trash_in_pcloud(), Path(haglio_settings.value("library_root"))
+    if in_pcloud is None or not in_the_library.is_relative_to(library / ITEMS / TRASH):
+        return (in_the_library,)
+    return in_the_library, in_pcloud / in_the_library.relative_to(library)
 
 
 @dataclass(frozen=True)
