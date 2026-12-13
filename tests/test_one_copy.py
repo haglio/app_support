@@ -76,7 +76,7 @@ def test_the_copy_that_claims_is_the_one_another_copy_ends(board):
 
 def test_a_copy_that_could_not_claim_leaves_the_holders_record_alone(board):
     _copy(board, FakeMachine(_process(7), me=7), FakeMutexes()).claim()
-    _copy(board, FakeMachine(_process(8, started=200), me=8), FakeMutexes(held=True)).claim()
+    _copy(board, FakeMachine(_process(7), _process(8, started=200), me=8), FakeMutexes(held=True)).claim()
     newcomer = FakeMachine(_process(7), _process(9, started=300), me=9)
 
     _copy(board, newcomer, FakeMutexes(held=True)).end_the_other()
@@ -138,6 +138,30 @@ def test_a_real_copy_holding_the_name_is_ended_and_the_name_can_then_be_claimed(
         win32.release_mutex(claimed)
     finally:
         holder.kill()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the copies are held by Windows' named mutexes")
+def test_a_name_windows_still_holds_for_a_copy_that_has_ended_goes_to_one_newcomer_alone():
+    name = f"Local\\Example.Copy.{uuid.uuid4().hex}"
+    holder = subprocess.Popen([sys._base_executable, "-c", _HOLD_THE_COPY, name],
+                              stdout=subprocess.PIPE, text=True,
+                              env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    try:
+        assert holder.stdout.readline().strip() == "True"
+        still_held_after_it_ends = win32.share_mutex(name)
+        NamedMemory(name).write(NamedMemory(name).read())
+        assert OneCopy(name).claim() is None
+    finally:
+        holder.kill()
+        holder.wait()
+
+    claimed = OneCopy(name).claim()
+    win32.release_mutex(still_held_after_it_ends)
+
+    assert claimed is not None
+    assert OneCopy(name).claim() is None
+    win32.release_mutex(claimed)
+    assert not win32.is_mutex_held(name)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the holder is written where Windows' named memory keeps it")

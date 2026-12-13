@@ -60,7 +60,7 @@ class OneCopy:
         self._machine = machine or Machine()
 
     def claim(self) -> int | None:
-        handle = self._claim(self._mutex)
+        handle = self._claim(self._mutex) or self._claim_after_one_that_ended()
         if handle is not None:
             me = self._machine.me
             self._board.write(json.dumps({"pid": me, "started": self._machine.started(me)}).encode())
@@ -68,9 +68,21 @@ class OneCopy:
 
     def end_the_other(self) -> None:
         holder = self._the_holder()
-        if holder is None or holder.pid == self._machine.me or self._machine.started(holder.pid) != holder.started:
-            return
-        self._machine.end_tree(holder.pid)
+        if holder is not None and holder.pid != self._machine.me and self._is_running(holder):
+            self._machine.end_tree(holder.pid)
+
+    def _claim_after_one_that_ended(self) -> int | None:
+        holder = self._the_holder()
+        if holder is None or self._is_running(holder):
+            return None
+        handle = win32.share_mutex(self._mutex)
+        if handle is not None and self._claim(f"{self._mutex}.after.{holder.pid}.{holder.started}") is None:
+            win32.release_mutex(handle)
+            return None
+        return handle
+
+    def _is_running(self, holder: _Holder) -> bool:
+        return self._machine.started(holder.pid) == holder.started
 
     def _the_holder(self) -> _Holder | None:
         try:
