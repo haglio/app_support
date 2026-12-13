@@ -277,6 +277,39 @@ class TestWhereTheyMeet:
             True, True]
 
 
+class TestASessionThatIsStarting:
+    def test_an_open_app_is_told_which_process_is_starting_a_session(self, tmp_path: Path):
+        handoff.say_a_session_is_starting(tmp_path / "state")
+
+        assert handoff.the_session_starting_in(tmp_path / "state") == handoff.this_process()
+
+    def test_a_start_that_is_over_is_no_longer_said(self, tmp_path: Path):
+        handoff.say_a_session_is_starting(tmp_path)
+
+        handoff.the_start_is_over(tmp_path)
+
+        assert handoff.the_session_starting_in(tmp_path) is None
+        assert not (tmp_path / handoff.STARTING).exists()
+
+    def test_a_start_whose_process_has_ended_is_over(self, tmp_path: Path):
+        _write(tmp_path, handoff.STARTING, _a_process_that_has_ended())
+
+        assert handoff.the_session_starting_in(tmp_path) is None
+
+    def test_a_session_that_is_ending_leaves_the_next_ones_start_alone(self, tmp_path: Path):
+        next_session = _a_process_that_has_ended()
+        _write(tmp_path, handoff.STARTING, next_session)
+
+        handoff.the_start_is_over(tmp_path)
+
+        assert (tmp_path / handoff.STARTING).read_text(encoding="utf-8") == next_session
+
+    def test_a_start_that_is_over_before_it_was_said_is_nothing(self, tmp_path: Path):
+        handoff.the_start_is_over(tmp_path)
+
+        assert handoff.the_session_starting_in(tmp_path) is None
+
+
 def _heard_while(tmp_path: Path, name: str, act) -> bool:
     bell = ListeningBell(tmp_path / name)
     try:
@@ -295,6 +328,14 @@ class TestEveryChangeRingsItsFile:
         handoff.hand_over(tmp_path, pid=4321, args=["--fun-time"])
 
         assert _heard_while(tmp_path, handoff.TAKEOVER, lambda: handoff.take_the_takeover(tmp_path))
+
+    def test_a_session_starting_rings(self, tmp_path: Path):
+        assert _heard_while(tmp_path, handoff.STARTING, lambda: handoff.say_a_session_is_starting(tmp_path))
+
+    def test_a_start_that_is_over_rings(self, tmp_path: Path):
+        handoff.say_a_session_is_starting(tmp_path)
+
+        assert _heard_while(tmp_path, handoff.STARTING, lambda: handoff.the_start_is_over(tmp_path))
 
     def test_a_claim_on_the_osr2_rings(self, tmp_path: Path):
         assert _heard_while(tmp_path, handoff.SESSION, lambda: handoff.claim_the_osr2(tmp_path))
