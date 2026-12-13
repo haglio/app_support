@@ -71,15 +71,22 @@ class OneCopy:
         if holder is not None and holder.pid != self._machine.me and self._is_running(holder):
             self._machine.end_tree(holder.pid)
 
+    def the_holder_has_ended(self) -> bool:
+        return self._a_holder_that_ended() is not None
+
     def _claim_after_one_that_ended(self) -> int | None:
-        holder = self._the_holder()
-        if holder is None or self._is_running(holder):
+        holder = self._a_holder_that_ended()
+        if holder is None:
             return None
         handle = win32.share_mutex(self._mutex)
         if handle is not None and self._claim(f"{self._mutex}.after.{holder.pid}.{holder.started}") is None:
             win32.release_mutex(handle)
             return None
         return handle
+
+    def _a_holder_that_ended(self) -> _Holder | None:
+        holder = self._the_holder()
+        return None if holder is None or self._is_running(holder) else holder
 
     def _is_running(self, holder: _Holder) -> bool:
         return self._machine.started(holder.pid) == holder.started
