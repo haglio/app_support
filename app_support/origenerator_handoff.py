@@ -16,6 +16,7 @@ OFFER = "fun_time_offer.txt"
 SHOWING = "fun_time_showing.txt"
 TAKEOVER = "fun_time_takeover.json"
 SESSION = "fun_time_session.txt"
+STARTING = "fun_time_starting.txt"
 
 STILL_STARTING = "starting"
 ORIENTATIONS_AND_BOTH = ("portrait", "landscape", "both")
@@ -23,7 +24,7 @@ ORIENTATIONS_AND_BOTH = ("portrait", "landscape", "both")
 _A_PROCESS = r"(\d+) (\d+)"
 _AN_OFFER = re.compile(rf"{_A_PROCESS}(?: ({STILL_STARTING}))?")
 _A_MARK = re.compile(rf"{_A_PROCESS}(?: ({'|'.join(ORIENTATIONS_AND_BOTH)}))?")
-_A_CLAIM = re.compile(_A_PROCESS)
+_ONE_PROCESS = re.compile(_A_PROCESS)
 _PID, _ARGS = "pid", "args"
 
 
@@ -96,8 +97,7 @@ the_shape_shown_in = the_orientation_shown_in
 def withdraw_the_offer(*places: Path) -> None:
     for place in places:
         for left in (OFFER, SHOWING):
-            retried_while_held(lambda path=place / left: path.unlink(missing_ok=True))
-            ring(place / left)
+            _take_down(place / left)
 
 
 def hand_over(place: Path, *, pid: int, args: list[str]) -> None:
@@ -138,16 +138,28 @@ def take_the_takeover(place: Path) -> Takeover | None:
     except (ValueError, TypeError, KeyError) as not_one:
         raise ValueError(f"{takeover} holds no takeover: {not_one!r}") from not_one
     finally:
-        retried_while_held(lambda: takeover.unlink(missing_ok=True))
-        ring(takeover)
+        _take_down(takeover)
+
+
+def say_a_session_is_starting(*places: Path) -> None:
+    _sign(STARTING, places)
+
+
+def the_session_starting_in(place: Path) -> Process | None:
+    start = _read(place / STARTING, _ONE_PROCESS)
+    if start is None or not _process_of(start).is_running():
+        return None
+    return _process_of(start)
+
+
+def the_start_is_over(*places: Path) -> None:
+    for place in places:
+        if the_session_starting_in(place) == this_process():
+            _take_down(place / STARTING)
 
 
 def claim_the_osr2(*places: Path) -> None:
-    claim = str(this_process())
-    for place in places:
-        place.mkdir(parents=True, exist_ok=True)
-        (place / SESSION).write_text(claim, encoding="utf-8")
-        ring(place / SESSION)
+    _sign(SESSION, places)
 
 
 def a_session_claims_the_osr2(place: Path) -> bool:
@@ -160,10 +172,23 @@ def a_session_claims_the_osr2(place: Path) -> bool:
 
 def the_osr2_claim_in(claim_file: Path) -> Process | None:
     try:
-        claim = _A_CLAIM.fullmatch(read_whole(claim_file).strip())
+        claim = _ONE_PROCESS.fullmatch(read_whole(claim_file).strip())
     except FileNotFoundError:
         return None
     return None if claim is None else _process_of(claim)
+
+
+def _sign(name: str, places: tuple[Path, ...]) -> None:
+    me = str(this_process())
+    for place in places:
+        place.mkdir(parents=True, exist_ok=True)
+        (place / name).write_text(me, encoding="utf-8")
+        ring(place / name)
+
+
+def _take_down(path: Path) -> None:
+    retried_while_held(lambda: path.unlink(missing_ok=True))
+    ring(path)
 
 
 def _read(path: Path, line: re.Pattern) -> re.Match | None:
