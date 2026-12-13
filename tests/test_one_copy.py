@@ -140,6 +140,21 @@ def test_a_real_copy_holding_the_name_is_ended_and_the_name_can_then_be_claimed(
         holder.kill()
 
 
+def test_the_holder_has_ended_once_its_process_is_gone_or_its_pid_is_another_programs(board):
+    _copy(board, FakeMachine(_process(7, started=100), me=7), FakeMutexes()).claim()
+
+    def has_ended(*running) -> bool:
+        return _copy(board, FakeMachine(*running, me=8), FakeMutexes(held=True)).the_holder_has_ended()
+
+    assert not has_ended(_process(7, started=100))
+    assert has_ended()
+    assert has_ended(_process(7, started=555))
+
+
+def test_a_holder_nobody_wrote_down_is_not_known_to_have_ended(board):
+    assert not _copy(board, FakeMachine(me=8), FakeMutexes(held=True)).the_holder_has_ended()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the copies are held by Windows' named mutexes")
 def test_a_name_windows_still_holds_for_a_copy_that_has_ended_goes_to_one_newcomer_alone():
     name = f"Local\\Example.Copy.{uuid.uuid4().hex}"
