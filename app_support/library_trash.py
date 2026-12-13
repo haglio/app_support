@@ -35,6 +35,15 @@ def restore(trashed: Path) -> Path:
     return home
 
 
+def delete_for_good(trashed: Path) -> None:
+    if where_it_was(trashed) is None:
+        raise ValueError(f"{trashed} is not in the library's trash")
+    record, *shared_by_every_version = library_layout.kept_for(trashed)
+    another_still_needs_them = library_moves.other_versions_of(trashed, kept_in=(library_layout.TRASH,))
+    for gone in (trashed, record, *(() if another_still_needs_them else shared_by_every_version)):
+        gone.unlink(missing_ok=True)
+
+
 def where_it_was(trashed: Path) -> Path | None:
     filed = library_layout.place_filed_at(trashed)
     if filed is None or filed.stage != library_layout.TRASH:
