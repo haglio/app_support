@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import uuid
@@ -12,7 +13,25 @@ from typing import Any
 from unittest.mock import patch
 
 from .broker_state import BrokerState, publish
+from .haglio_settings import SETTINGS_ENV
 from .state_files import BROKER_STATE
+from .subprocess_utils import hidden_subprocess_kwargs
+
+
+def give_the_trash_a_place_in_pcloud(library: Path, monkeypatch: Any) -> Path:
+    trash, settings = library / "pcloud/trash", library / "haglio_settings.json"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps({"library_root": str(library), "trash_in_pcloud": str(trash)}), encoding="utf-8")
+    monkeypatch.setenv(SETTINGS_ENV, str(settings))
+    return trash
+
+
+def link_the_vr_videos_to_pcloud(library: Path) -> None:
+    in_pcloud, linked = library / "pcloud/VR", library / "items/originals/videos/VR"
+    in_pcloud.mkdir(parents=True)
+    linked.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(linked), str(in_pcloud)],
+                   check=True, capture_output=True, **hidden_subprocess_kwargs())
 
 
 def no_wait_for_a_held_file(**how: Any):

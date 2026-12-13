@@ -124,6 +124,11 @@ def the_library_if_reorganized() -> Path | None:
     return Path(value("library_root")) if library_is_reorganized() else None
 
 
+def trash_in_pcloud() -> Path | None:
+    trash = _as_read(settings_file()).get("trash_in_pcloud")
+    return Path(trash) if trash else None
+
+
 def the_computers_library() -> Path | None:
     own = the_computers_own_file()
     settings = _read_if_there(own)

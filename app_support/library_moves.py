@@ -26,7 +26,8 @@ def move_with_what_is_kept_for_it(item: Path, home: Path, *, with_what_its_versi
 
 def other_versions_of(item: Path, *, kept_in: Iterable[str] = STAGES_A_VERSION_IS_KEPT_IN) -> list[Path]:
     made_from = strip_processing_suffixes(Path(item).stem)
-    folders = [library_layout.filed_again(item, stage=stage).parent for stage in kept_in]
+    folders = [folder for stage in kept_in
+               for folder in library_layout.everywhere_filed(library_layout.filed_again(item, stage=stage).parent)]
     return [version for folder in folders if folder.is_dir() for version in folder.iterdir()
             if version != Path(item) and strip_processing_suffixes(version.stem) == made_from]
 

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path, PureWindowsPath
 
-from app_support.pcloud.places import CloudPlaces, library_in_pcloud
+from app_support.pcloud.places import CloudPlaces, library_in_pcloud, where_its_links_lead
 
 
 def test_a_file_in_a_folder_kept_in_pcloud_has_that_folders_cloud_path_and_its_own_below_it(tmp_path: Path):
@@ -49,3 +50,19 @@ def test_a_library_on_a_drive_of_its_own_sits_in_pcloud_at_its_place_below_that_
 
 def test_unless_told_otherwise_a_library_is_looked_for_in_the_folder_pcloud_drive_shows_on_a_mac(computer):
     assert library_in_pcloud(computer.home / "pCloud Drive" / "made up" / "library") == "/made up/library"
+
+
+def test_a_link_into_the_pcloud_drive_is_followed_without_looking_inside_the_drive(tmp_path, monkeypatch):
+    link = tmp_path / "videos"
+    looked_at: list[Path] = []
+
+    def is_a_link(place):
+        looked_at.append(Path(place))
+        return Path(place) == link
+
+    monkeypatch.setattr(os.path, "isjunction", is_a_link)
+    monkeypatch.setattr(os.path, "islink", lambda place: False)
+    monkeypatch.setattr(os, "readlink", lambda place: "P:/library/videos")
+
+    assert where_its_links_lead(link / "flat", stop_at=[Path("P:/")]) == Path("P:/library/videos/flat")
+    assert not [place for place in looked_at if place.drive == "P:"]
