@@ -504,6 +504,17 @@ class TestASendersSide:
         assert reached[0] == ("main", "L05000I100")
         sender.close()
 
+    def test_a_send_says_whether_the_command_went_to_the_broker_since_one_that_did_not_never_moved_the_osr2(
+            self, listening):
+        sender = Osr2Sender("main", port=listening.address[1])
+        sender.want(True)
+
+        assert sender.send("L09999I100") is False
+        _keep_sending(sender, lambda: listening.holder == "main")
+        assert sender.send("L09999I100") is True
+        sender.close()
+        assert sender.send("L09999I100") is False
+
     def test_a_sender_that_does_not_want_the_osr2_never_connects(self, listening, heard):
         sender = _a_sender(listening, "landscape")
         sender.want(True)

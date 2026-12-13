@@ -222,18 +222,18 @@ class Osr2Sender:
             if not wanted:
                 self._hang_up()
 
-    def send(self, command: str) -> None:
+    def send(self, command: str) -> bool:
         with self._lock:
-            if self._wanted and not (self._taken or self._closed):
-                self._send(command)
+            return self._wanted and not (self._taken or self._closed) and self._sent(command)
 
-    def _send(self, command: str) -> None:
+    def _sent(self, command: str) -> bool:
         if self._connection is None:
             self._dial()
-        elif not self._said_hello:
+            return False
+        if not self._said_hello:
             self._greet()
-        elif not self._the_broker_hung_up():
-            self._write(f"{command}\n".encode("ascii"))
+            return False
+        return not self._the_broker_hung_up() and self._write(f"{command}\n".encode("ascii"))
 
     def _dial(self) -> None:
         if self._clock() < self._dial_again_at:
