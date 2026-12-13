@@ -106,3 +106,34 @@ def test_only_an_item_filed_in_the_library_goes_to_the_trash_and_only_a_trashed_
         library_trash.to_the_trash(loose)
     with pytest.raises(ValueError, match="not in the library's trash"):
         library_trash.restore(filed)
+
+
+def test_deleting_the_last_version_for_good_takes_its_record_funscript_and_sound_with_it(tmp_path):
+    video = _filed(tmp_path, "items/originals", "video one.mp4")
+    _filed(tmp_path, "metadata/originals", "video one.json", text='{"title": "Video One"}')
+    _filed(tmp_path, "funscripts/non_trash", "video one.funscript")
+    _filed(tmp_path, "audio/non_trash", "video one.mp3")
+
+    library_trash.delete_for_good(library_trash.to_the_trash(video))
+
+    assert [left.name for left in tmp_path.rglob("*") if left.is_file()] == []
+
+
+def test_deleting_one_version_for_good_leaves_what_another_still_in_the_trash_shares_with_it(tmp_path):
+    original = _filed(tmp_path, "items/trash", "video one.mp4")
+    enhanced = _filed(tmp_path, "items/trash", "video one_topaz.mp4")
+    funscript = _filed(tmp_path, "funscripts/trash", "video one.funscript")
+
+    library_trash.delete_for_good(original)
+    assert (original.exists(), enhanced.is_file(), funscript.is_file()) == (False, True, True)
+
+    library_trash.delete_for_good(enhanced)
+    assert (enhanced.exists(), funscript.exists()) == (False, False)
+
+
+def test_only_an_item_in_the_trash_is_deleted_for_good(tmp_path):
+    kept = _filed(tmp_path, "items/originals", "video one.mp4")
+
+    with pytest.raises(ValueError, match="not in the library's trash"):
+        library_trash.delete_for_good(kept)
+    assert kept.is_file()
