@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app_support.black_margins import ShownPart, shown_part_of
 from app_support.json_store import locked_update, read_json_or_empty
+from app_support.moved_videos import key_it_was_kept_under
 
 RECORD_NAME = "black_margins.json"
 
@@ -28,11 +29,27 @@ class MeasuredMargins:
         return _stamp(Path(video)) is not None
 
     def known(self, video: Path) -> tuple[bool, ShownPart | None]:
-        entry = read_json_or_empty(self._record).get(str(video))
+        record = read_json_or_empty(self._record)
+        entry = record.get(str(video)) or self._followed_here(record, Path(video))
         if not isinstance(entry, dict) or entry.get("stamp") != _stamp(Path(video)) or self.KEY not in entry:
             return False, None
         shown = entry[self.KEY]
         return True, None if shown is None else ShownPart(*shown)
+
+    def _followed_here(self, record: dict, video: Path) -> dict | None:
+        stamp = _stamp(video)
+        moved_from = None if stamp is None else key_it_was_kept_under(
+            record, video, trusted=lambda key: isinstance(record[key], dict) and record[key].get("stamp") == stamp)
+        if moved_from is None:
+            return None
+
+        def follow(record: dict) -> dict:
+            if moved_from in record:
+                record[str(video)] = record.pop(moved_from)
+            return record
+
+        locked_update(self._record, follow)
+        return record[moved_from]
 
     def measure(self, video: Path) -> ShownPart | None:
         stamp = _stamp(Path(video))
