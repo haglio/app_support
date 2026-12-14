@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from app_support import haglio_settings, video_ids
+from app_support.pcloud import places
 from app_support.video_ids import (
     carried_forward,
     id_of,
+    key_of,
     named_by_id,
+    path_key,
     record_of,
     reference_to,
     video_named_by,
@@ -182,3 +186,57 @@ def test_once_the_settings_say_the_library_is_reorganized_a_videos_record_is_loo
     filed = Path("originals/videos/2D/portrait/non_AI/full/other")
 
     assert record_of(library / "items" / filed / "scene one.mp4") ==         library / "metadata" / filed / "scene one.json"
+
+
+def test_a_library_video_played_where_the_pcloud_drive_shows_it_has_the_record_its_library_place_has(
+    tmp_path, monkeypatch,
+):
+    library = tmp_path / "library"
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"library_root": str(library), "library_reorganized": True}), encoding="utf-8")
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+    drive = tmp_path / "pcloud drive"
+    monkeypatch.setattr(places, "where_pcloud_drive_shows_pcloud", lambda: (drive,))
+    filed = Path("originals/videos/VR/fisheye_190/non_AI/full/other")
+    shown = drive.joinpath(*library.parts[1:]) / "items" / filed / "scene one.mp4"
+
+    assert record_of(shown) == library / "metadata" / filed / "scene one.json"
+
+
+class TestTheKeyAVideosCountsAndSavedPlaceAreKeptUnder:
+    def test_is_the_id_a_library_videos_record_is_given(self, tmp_path, monkeypatch):
+        video = _video_in(_library(tmp_path, monkeypatch))
+
+        assert key_of(video, give_one=True) == id_of(record_of(video)) == key_of(video)
+
+    def test_gives_no_record_an_id_unless_asked_to(self, tmp_path, monkeypatch):
+        video = _video_in(_library(tmp_path, monkeypatch))
+
+        key_of(video)
+
+        assert not record_of(video).exists()
+
+    def test_gives_no_record_to_a_video_no_longer_there(self, tmp_path, monkeypatch):
+        video = _video_in(_library(tmp_path, monkeypatch))
+        video.unlink()
+
+        key_of(video, give_one=True)
+
+        assert not record_of(video).exists()
+
+    def test_of_a_video_a_model_made_is_its_path_whatever_its_record_holds(self, tmp_path, monkeypatch):
+        made = _library(tmp_path, monkeypatch) / "videos" / "videos" / "2D" / "AI" / "made up site"
+        made.mkdir(parents=True)
+        with_id, without_id = made / "scene one_topaz.mp4", made / "scene two_topaz.mp4"
+        for video in (with_id, without_id):
+            video.write_bytes(b"")
+        id_of(record_of(with_id))
+
+        assert (key_of(with_id, give_one=True), key_of(without_id, give_one=True),
+                record_of(without_id).exists()) == (path_key(with_id), path_key(without_id), False)
+
+    def test_of_a_video_outside_the_library_is_its_path_as_every_app_spells_it(self, tmp_path, monkeypatch):
+        _library(tmp_path, monkeypatch)
+        outside = tmp_path / "Downloads" / " Scene One.mp4"
+
+        assert key_of(outside, give_one=True) == path_key(outside) == os.path.normcase(str(outside))
