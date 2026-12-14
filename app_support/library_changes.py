@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import haglio_settings, library_layout
-from app_support.video_names import PARTIAL_MARK, strip_processing_suffixes
+from app_support.video_names import could_be_finished, strip_processing_suffixes
 
 GONE, ENHANCED_GONE, MOVED = "gone", "enhanced gone", "moved"
 REDATED, DATED_LATER = "redated", "dated later"
@@ -49,7 +49,7 @@ def _record_the_folder(folder: Path, relative: Path, kept: dict[Path, Kept]) -> 
     for entry in entries:
         if entry.is_dir(follow_symlinks=False):
             _record_the_folder(Path(entry.path), relative / entry.name, kept)
-        elif entry.is_file(follow_symlinks=False) and PARTIAL_MARK not in entry.name.lower():
+        elif entry.is_file(follow_symlinks=False) and could_be_finished(entry.name):
             stat = entry.stat(follow_symlinks=False)
             kept[relative / entry.name] = Kept(stat.st_size, stat.st_mtime_ns)
 

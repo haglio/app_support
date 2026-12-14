@@ -4,6 +4,7 @@ import re
 from pathlib import PurePath
 
 from app_support.comfy_file_refs import frame_name
+from app_support.mirrored_tree import PCLOUDS_MARK_ON_A_CONFLICTED_COPY
 
 SEPARATORS = re.compile(r"[-_ .]+")
 
@@ -22,6 +23,11 @@ _HASH_TOKEN = re.compile(r"[a-z0-9]{6,12}")
 UPSCALE_SUFFIX = "_topaz"
 
 PARTIAL_MARK = ".partial."
+
+
+def could_be_finished(name: str) -> bool:
+    lowered = name.lower()
+    return PARTIAL_MARK not in lowered and PCLOUDS_MARK_ON_A_CONFLICTED_COPY not in lowered
 
 PROCESSING_SUFFIXES = (
     f"{UPSCALE_SUFFIX}_cfr",

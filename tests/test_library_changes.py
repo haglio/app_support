@@ -123,6 +123,12 @@ def test_a_file_still_being_written_is_not_recorded(tmp_path):
     assert library_changes.recorded(tmp_path) == {}
 
 
+def test_a_copy_pcloud_kept_from_a_conflict_is_not_recorded(tmp_path):
+    _file(tmp_path, f"{ORIGINALS}/video one [Conflicted 1].mp4")
+
+    assert library_changes.recorded(tmp_path) == {}
+
+
 def test_the_report_says_what_the_job_changed_kind_by_kind_with_a_count_and_the_files():
     assert library_changes.report("Enhance AI videos", [
         Change(library_changes.ENHANCED_GONE, Path(f"{ENHANCED}/video one_topaz.mp4")),
