@@ -43,6 +43,10 @@ def strip_processing_suffixes(stem: str) -> str:
         stem = stripped
 
 
+def is_processed_stem(stem: str) -> bool:
+    return strip_processing_suffixes(stem) != stem
+
+
 _COPY_COUNT = re.compile(r" \(\d+\)$")
 
 
