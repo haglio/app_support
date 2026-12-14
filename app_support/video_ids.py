@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import functools
+import os
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 
-from app_support import haglio_settings, library_layout, mirrored_tree
+from app_support import haglio_settings, kino_folder, library_layout, mirrored_tree
 from app_support.json_store import locked_update, read_json_or_empty
+from app_support.pcloud import places
 
 ID_KEY = "id"
 REFERENCE_ID_KEY = "video_id"
@@ -24,8 +26,21 @@ def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:
     return ((records, mirrored_tree.library_roots_beside(records)),)
 
 
+def _record_of_what_a_pcloud_drive_shows(video: Path, records: Path) -> Path | None:
+    library = Path(haglio_settings.value("library_root"))
+    in_pcloud = places.library_in_pcloud(library).strip("/").split("/")
+    for drive in places.where_pcloud_drive_shows_pcloud():
+        for root in mirrored_tree.library_roots_beside(drive.joinpath(*in_pcloud) / records.name):
+            relative = mirrored_tree.relative_under(video, root, ask_the_disk=False)
+            if relative is not None:
+                return (records / relative).with_suffix(".json")
+    return None
+
+
 def record_of(video: Path) -> Path | None:
-    return mirrored_tree.record_path(video, _library_records())
+    records = _library_records()
+    return (_record_of_what_a_pcloud_drive_shows(video, records)
+            or mirrored_tree.record_path(video, records))
 
 
 def recorded_id(record: dict) -> str | None:
@@ -44,6 +59,20 @@ def id_of(record_path: Path) -> str:
 
     written = locked_update(record_path, given_one)
     return recorded_id(written if written is not None else read_json_or_empty(record_path)) or ""
+
+
+def path_key(video: Path | str) -> str:
+    return os.path.normcase(os.path.normpath(str(video).strip()))
+
+
+def key_of(video: Path | str, *, give_one: bool = False) -> str:
+    record = None if kino_folder.is_ai_video(Path(video)) else record_of(Path(video))
+    if record is None:
+        return path_key(video)
+    given = recorded_id(read_json_or_empty(record))
+    if given is None and give_one and Path(video).is_file():
+        given = id_of(record)
+    return given or path_key(video)
 
 
 def carried_forward(current: dict, replacement: dict) -> dict:
