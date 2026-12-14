@@ -27,8 +27,7 @@ _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE = (NON_TRASH, TRASH)
 _STAGES = {ITEMS: _STAGES_WHAT_IS_ENHANCED_GOES_THROUGH, METADATA: _STAGES_WHAT_IS_ENHANCED_GOES_THROUGH,
            FUNSCRIPTS: _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE, AUDIO: _STAGES_OF_WHAT_ENHANCING_LEAVES_ALONE}
 _MADE_BY = (ORIGENERATOR, EXTERNAL_SITE)
-
-_GEOMETRIES = ("portrait", "landscape")
+GEOMETRIES = ("portrait", "landscape")
 
 
 @dataclass(frozen=True)
@@ -178,7 +177,7 @@ class Filing:
 
 def every_folder(*, subcategories: Mapping[str, Iterable[str]], projections: Iterable[str],
                  flicks: str) -> Iterator[Path]:
-    geometries = {FLAT: _GEOMETRIES, VR: tuple(projections)}
+    geometries = {FLAT: GEOMETRIES, VR: tuple(projections)}
     item_types = {ITEMS: (IMAGES, VIDEOS, flicks), METADATA: (IMAGES, VIDEOS, flicks),
                   FUNSCRIPTS: (VIDEOS,), AUDIO: (VIDEOS, flicks)}
     categories = {

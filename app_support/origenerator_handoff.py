@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from app_support.bell import ListeningBell, ring
 from app_support.file_channel import read_whole, retried_while_held
+from app_support.library_layout import GEOMETRIES
 from app_support.siblings import primary_checkout_of
 from app_support.win32 import process_started
 
@@ -19,7 +20,7 @@ SESSION = "fun_time_session.txt"
 STARTING = "fun_time_starting.txt"
 
 STILL_STARTING = "starting"
-GEOMETRIES_AND_BOTH = ("portrait", "landscape", "both")
+GEOMETRIES_AND_BOTH = (*GEOMETRIES, "both")
 
 _A_PROCESS = r"(\d+) (\d+)"
 _AN_OFFER = re.compile(rf"{_A_PROCESS}(?: ({STILL_STARTING}))?")
