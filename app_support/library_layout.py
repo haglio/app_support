@@ -67,7 +67,7 @@ def place_of_a_cut(cut_from: Place | None, *, vr: bool, kept_among: str) -> Plac
 
 
 def place_filed_at(file: PurePath) -> Place | None:
-    found = _library_tree_and_place_of(file)
+    found = _holding_tree_and_place_of(file)
     return None if found is None else found[2]
 
 
@@ -118,12 +118,19 @@ def _filed(item: Path, *, tree: str | None = None, name: str | None = None, **la
 
 
 def _library_tree_and_place_of(file: PurePath) -> tuple[Path, str, Place] | None:
+    found = _holding_tree_and_place_of(file)
+    if found is None:
+        return None
+    holding, tree, filed = found
+    return _library_trashing_to(holding) if filed.stage == TRASH else holding, tree, filed
+
+
+def _holding_tree_and_place_of(file: PurePath) -> tuple[Path, str, Place] | None:
     folders = PurePath(file).parent.parts
     for at, folder in enumerate(folders):
         layers = folders[at + 1:at + 1 + len(fields(Place))]
         if len(layers) == len(fields(Place)) and layers[0] in _STAGES.get(folder, ()):
-            holding = Path(*folders[:at])
-            return _library_trashing_to(holding) if layers[0] == TRASH else holding, folder, Place(*layers)
+            return Path(*folders[:at]), folder, Place(*layers)
     return None
 
 

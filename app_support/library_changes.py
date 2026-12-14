@@ -121,7 +121,8 @@ def _its_original_stays(path: Path, after: dict[Path, Kept]) -> bool:
 
 
 def _stage_of(path: Path) -> str | None:
-    return path.parts[1] if len(path.parts) > 2 else None
+    filed = library_layout.place_filed_at(path)
+    return None if filed is None else filed.stage
 
 
 def _redated(path: Path, was: Kept, now: Kept) -> list[Change]:
