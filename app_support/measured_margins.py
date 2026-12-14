@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from app_support.json_store import locked_update, read_json_or_empty
 from app_support.moved_videos import key_it_was_kept_under
 
 RECORD_NAME = "black_margins.json"
+RECORD_ENV = "HAGLIO_BLACK_MARGINS_RECORD"
 
 
 def _stamp(video: Path) -> list[int] | None:
@@ -65,5 +67,10 @@ class MeasuredMargins:
         return shown
 
 
+def record_in(library: Path) -> Path:
+    named = os.environ.get(RECORD_ENV)
+    return Path(named) if named else library / "app_data" / "funestra" / RECORD_NAME
+
+
 def measured_margins_in(library: Path, **how) -> MeasuredMargins:
-    return MeasuredMargins(library / "app_data" / "funestra" / RECORD_NAME, **how)
+    return MeasuredMargins(record_in(library), **how)
