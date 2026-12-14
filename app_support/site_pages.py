@@ -22,6 +22,7 @@ _VIDEO_SETTINGS = [
     ("Resolution", "resolution"),
     ("Aspect ratio", "aspect_ratio"),
     ("Quality", "quality"),
+    ("Duration", "duration"),
     ("Seed", "seed"),
     ("Created", "created"),
 ]

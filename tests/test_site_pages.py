@@ -75,6 +75,12 @@ def test_a_video_alone_is_asked_for_as_a_video_with_no_negative_prompt():
     assert ["Action", "Side Epsilon"] in settings["settings"]
 
 
+def test_a_video_is_asked_for_at_the_length_its_record_names():
+    settings = settings_for_the_page({"video": {**A_VIDEO_ALONE["video"], "duration": "10 seconds"}})
+
+    assert ["Duration", "10 seconds"] in settings["settings"]
+
+
 def test_when_a_video_was_made_reads_in_local_time_with_its_day():
     record = {"video": {"prompt": "p", "created": "2026-03-13 20:15:00"}}
 
