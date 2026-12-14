@@ -65,14 +65,19 @@ def path_key(video: Path | str) -> str:
     return os.path.normcase(os.path.normpath(str(video).strip()))
 
 
+def key_in(record: dict, video: Path | str) -> str:
+    if kino_folder.is_ai_video(Path(video)):
+        return path_key(video)
+    return recorded_id(record) or path_key(video)
+
+
 def key_of(video: Path | str, *, give_one: bool = False) -> str:
     record = None if kino_folder.is_ai_video(Path(video)) else record_of(Path(video))
     if record is None:
         return path_key(video)
-    given = recorded_id(read_json_or_empty(record))
-    if given is None and give_one and Path(video).is_file():
-        given = id_of(record)
-    return given or path_key(video)
+    if give_one and Path(video).is_file():
+        return id_of(record)
+    return key_in(read_json_or_empty(record), video)
 
 
 def carried_forward(current: dict, replacement: dict) -> dict:

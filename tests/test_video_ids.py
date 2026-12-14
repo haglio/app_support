@@ -9,6 +9,7 @@ from app_support.pcloud import places
 from app_support.video_ids import (
     carried_forward,
     id_of,
+    key_in,
     key_of,
     named_by_id,
     path_key,
@@ -204,6 +205,19 @@ def test_a_library_video_played_where_the_pcloud_drive_shows_it_has_the_record_i
 
 
 class TestTheKeyAVideosCountsAndSavedPlaceAreKeptUnder:
+    def test_read_from_a_record_already_open_is_its_id(self):
+        assert key_in({"id": "made-up-id"}, Path("C:/lib/videos/scene.mp4")) == "made-up-id"
+
+    def test_read_from_a_record_with_no_id_is_the_videos_path(self):
+        video = Path("C:/lib/videos/scene.mp4")
+
+        assert key_in({}, video) == path_key(video)
+
+    def test_read_from_the_record_of_a_video_a_model_made_is_its_path(self):
+        video = Path("C:/lib/videos/videos/2D/AI/made up site/scene_topaz.mp4")
+
+        assert key_in({"id": "made-up-id"}, video) == path_key(video)
+
     def test_is_the_id_a_library_videos_record_is_given(self, tmp_path, monkeypatch):
         video = _video_in(_library(tmp_path, monkeypatch))
 
