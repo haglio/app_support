@@ -21,6 +21,8 @@ _HASH_TOKEN = re.compile(r"[a-z0-9]{6,12}")
 
 UPSCALE_SUFFIX = "_topaz"
 
+PARTIAL_MARK = ".partial."
+
 PROCESSING_SUFFIXES = (
     f"{UPSCALE_SUFFIX}_cfr",
     UPSCALE_SUFFIX,

@@ -65,6 +65,9 @@ include = ["app_support*"]
 # rendered from this by `python -m app_support.launcher --write`;
 # `python -m app_support.windows_settings --write` registers the task, and
 # `python -m app_support.mac_settings --write` loads its launch agent on a Mac.
+[tool.haglio.sentence-case]
+names = ["Origenerator", "All"]
+
 [tool.haglio.launcher-gate]
 without-a-log = ["launch_production_updater.vbs"]
 
