@@ -49,6 +49,7 @@ class GitHub(Protocol):
     def file_at(self, repo: str, ref: str, path: str) -> str | None: ...
     def tags(self, repo: str) -> list[str]: ...
     def in_merge_queue(self, repo: str, number: int) -> bool: ...
+    def conflicts_with_main(self, repo: str, number: int) -> bool: ...
     def point(self, repo: str, branch: str, sha: str) -> None: ...
     def commit_pyproject(self, repo: str, parent: str, text: str, *, message: str) -> str: ...
     def open_pull(self, repo: str, branch: str) -> int | None: ...
@@ -100,7 +101,7 @@ def _bring_up_one(github: GitHub, project: _Project, newest: Mapping[str, str]) 
         github.withdraw(project.repo, pull, BRANCH, why + ".")
         return f"{project.repo}: withdrew #{pull}, as {why}"
     offered = github.file_at(project.repo, BRANCH, PYPROJECT) if pull is not None else None
-    if offered == taken:
+    if offered == taken and not github.conflicts_with_main(project.repo, pull):
         return f"{project.repo}: #{pull} already takes {_releases(moved)}"
     if pull is not None and github.in_merge_queue(project.repo, pull):
         return f"{project.repo}: #{pull} is on its way to main, so {_releases(moved)} waits for the next release"
@@ -191,6 +192,9 @@ class GhGitHub:
         said = self._api("graphql", "-f", f"query={IN_MERGE_QUEUE}", "-f", f"org={self.org}", "-f", f"repo={repo}",
                          "-F", f"number={number}")
         return said["data"]["repository"]["pullRequest"]["isInMergeQueue"]
+
+    def conflicts_with_main(self, repo: str, number: int) -> bool:
+        return self._api(f"repos/{self.org}/{repo}/pulls/{number}")["mergeable"] is False
 
     def point(self, repo: str, branch: str, sha: str) -> None:
         if self._found(f"repos/{self.org}/{repo}/git/ref/heads/{branch}") is None:

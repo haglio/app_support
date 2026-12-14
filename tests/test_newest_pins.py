@@ -70,6 +70,7 @@ class FakeGitHub:
         self.branches: dict[tuple[str, str], str] = {}
         self.commits: dict[str, str] = {}
         self.queued: set[tuple[str, int]] = set()
+        self.conflicting: set[tuple[str, int]] = set()
         self.refuse_to_move: dict[str, Exception] = {}
         self.pulls: dict[str, dict] = {}
         self.armed: list[tuple[str, int]] = []
@@ -90,6 +91,9 @@ class FakeGitHub:
 
     def in_merge_queue(self, repo, number):
         return (repo, number) in self.queued
+
+    def conflicts_with_main(self, repo, number):
+        return (repo, number) in self.conflicting
 
     def point(self, repo, branch, sha):
         assert not any(queued == repo for queued, _ in self.queued)
@@ -167,6 +171,19 @@ class TestBringUp:
 
         assert github.armed == [("someapp", 1)]
         assert said == ["someapp: #1 already takes widgetlib v0.1.10"]
+
+    def test_a_pull_request_main_has_moved_into_conflict_with_is_made_again_on_main(self):
+        github = FakeGitHub({"someapp": _pyproject(_pin("widgetlib", "v0.1.9")), "widgetlib": None},
+                            {"widgetlib": ["v0.1.10"]})
+        bring_up(github)
+        github.conflicting.add(("someapp", 1))
+        made_before = len(github.commits)
+
+        said = bring_up(github).said
+
+        assert len(github.commits) == made_before + 1
+        assert github.armed == [("someapp", 1), ("someapp", 1)]
+        assert said == ["someapp: #1 Take widgetlib v0.1.10"]
 
     def test_a_pull_request_on_its_way_to_main_is_left_to_ship_and_the_newer_release_waits(self):
         github = FakeGitHub({"someapp": _pyproject(_pin("widgetlib", "v0.1.9")), "widgetlib": None},
@@ -251,6 +268,15 @@ class TestGhGitHub:
             return answer
 
         return GhGitHub("someorg", run=run), asked
+
+    def test_only_a_pull_request_github_has_found_unmergeable_conflicts_with_main(self):
+        def pull(number: int) -> tuple[str, ...]:
+            return ("gh", "api", f"repos/someorg/someapp/pulls/{number}")
+
+        github, _ = self._github({pull(1): json.dumps({"mergeable": False}), pull(2): json.dumps({"mergeable": True}),
+                                  pull(3): json.dumps({"mergeable": None})})
+
+        assert [github.conflicts_with_main("someapp", number) for number in (1, 2, 3)] == [True, False, False]
 
     def test_a_file_at_a_revision_is_read_off_the_contents_api(self):
         listing = json.dumps({"content": base64.b64encode(b"GRAY = 1\n").decode("ascii")})
