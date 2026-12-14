@@ -7,6 +7,7 @@ from app_support.video_names import (
     full_video_id_of,
     generation_stem,
     is_named_by_its_id,
+    is_partial,
     is_processed_stem,
     normalize_title,
     origin_stem,
@@ -210,3 +211,8 @@ def test_a_clips_record_names_the_full_video_it_was_cut_from_by_that_videos_id()
 
 def test_a_record_that_names_no_full_video_answers_none():
     assert [full_video_id_of(record) for record in ({}, {"clip": {}}, {"clip": "x"})] == [None] * 3
+
+
+def test_a_name_still_being_written_is_partial_whatever_its_capitals():
+    assert [is_partial(name) for name in ("video one.partial.1234", "video one.PARTIAL.mp4", "video one.mp4")] == [
+        True, True, False]
