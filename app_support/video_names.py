@@ -25,9 +25,12 @@ UPSCALE_SUFFIX = "_topaz"
 PARTIAL_MARK = ".partial."
 
 
+def is_partial(name: str) -> bool:
+    return PARTIAL_MARK in name.lower()
+
+
 def could_be_finished(name: str) -> bool:
-    lowered = name.lower()
-    return PARTIAL_MARK not in lowered and PCLOUDS_MARK_ON_A_CONFLICTED_COPY not in lowered
+    return not is_partial(name) and PCLOUDS_MARK_ON_A_CONFLICTED_COPY not in name.lower()
 
 PROCESSING_SUFFIXES = (
     f"{UPSCALE_SUFFIX}_cfr",
