@@ -219,6 +219,9 @@ def consume_command_file(
             return []
         try:
             retried_while_held(lambda: os.replace(path, claimed))
+        except PermissionError:
+            ring(path)
+            return []
         except OSError:
             return []
         text = _read_text(claimed)

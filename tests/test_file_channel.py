@@ -10,7 +10,7 @@ import pytest
 from held_files import held_until_the_first_wait_on_it
 
 from app_support import file_channel
-from app_support.bell import LISTENERS_PER_PATH, ListeningBell
+from app_support.bell import LISTENERS_PER_PATH, ListeningBell, ring
 from app_support.file_channel import (
     CommandInbox,
     VerbSender,
@@ -23,6 +23,8 @@ from app_support.file_channel import (
     write_flag,
     write_whole,
 )
+from app_support.file_held_alone import held_alone, let_go_of
+from app_support.threading_utils import wait_until
 
 _GENERIC_READ = 0x80000000
 _SHARED_WITH_NOBODY = 0
@@ -283,6 +285,33 @@ def test_a_queue_another_program_holds_a_moment_is_drained_once_it_lets_go(
     held_until_the_first_wait_on_it(path, monkeypatch)
 
     assert consume_command_file(path) == ["NEXT"]
+
+
+def test_a_queue_held_past_every_retry_is_taken_by_the_inbox_once_it_lets_go(tmp_path: Path):
+    path = tmp_path / "cmd.txt"
+    tries: list[list[str]] = []
+
+    def consume(queue: Path, **how) -> list[str]:
+        tries.append(consume_command_file(queue, **how))
+        return tries[-1]
+
+    inbox = CommandInbox(path, consume=consume)
+    try:
+        assert inbox.take() == []
+        path.write_text("NEXT", encoding="utf-8")
+        held = held_alone(path)
+        try:
+            ring(path)
+            wait_until(lambda: inbox.take() == [] and len(tries) > 1)
+        finally:
+            let_go_of(held)
+
+        taken: list[str] = []
+        wait_until(lambda: taken.extend(inbox.take()) or taken)
+
+        assert taken == ["NEXT"]
+    finally:
+        inbox.close()
 
 
 def test_a_verb_appended_after_a_consume_is_read_by_the_next(tmp_path: Path):
