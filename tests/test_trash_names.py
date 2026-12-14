@@ -14,6 +14,15 @@ def test_a_video_whose_name_the_trash_holds_takes_the_next_numbered_name(tmp_pat
     assert spot_in_trash(tmp_path, "clip.mp4") == tmp_path / "clip__dup2.mp4"
 
 
+def test_a_name_another_trash_holds_is_passed_over_too(tmp_path: Path):
+    here, there = tmp_path / "here", tmp_path / "there"
+    for folder, name in ((here, "clip.mp4"), (there, "clip__dup1.mp4")):
+        folder.mkdir(exist_ok=True)
+        (folder / name).touch()
+
+    assert spot_in_trash(here, "clip.mp4", there) == here / "clip__dup2.mp4"
+
+
 def test_a_numbered_name_gives_back_the_name_the_video_had():
     assert name_before_trash("scene two_topaz__dup12.mp4") == "scene two_topaz.mp4"
 
