@@ -27,6 +27,6 @@ def is_ai_video(path: PurePath) -> bool:
     return any(parts[at:at + len(AI_FOLDER)] == AI_FOLDER for at in range(len(parts)))
 
 
-def upscale_in(kino: Path, orientation: str, source: str, sorted_stem: str) -> Path:
-    return upscales_in(kino) / orientation / source / f"{sorted_stem}{UPSCALE_SUFFIX}.mp4"
+def upscale_in(kino: Path, geometry: str, source: str, sorted_stem: str) -> Path:
+    return upscales_in(kino) / geometry / source / f"{sorted_stem}{UPSCALE_SUFFIX}.mp4"
 

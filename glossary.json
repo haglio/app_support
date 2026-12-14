@@ -13,16 +13,16 @@
       "keep": ["ast.Starred"]
     },
     {
-      "id": "orientation",
+      "id": "geometry",
       "thing": "whether an item, a monitor or a slideshow is portrait or landscape",
       "screen": ["Portrait", "Landscape"],
-      "his_word": "orientation; '\"orientation\" is the correct standard technical term generic for portrait and landscape' (2026-12-05)",
-      "code_today": ["orientation"],
-      "code_word": "orientation",
+      "his_word": "geometry (2026-12-13 'yes' to geometry in place of orientation; 2026-12-14 'RENAME IT EVERYWHERE')",
+      "code_today": ["geometry"],
+      "code_word": "geometry",
       "status": "ruled",
-      "ruled": "2026-12-05, his words, reversing his 2026-10-30 choice of shape",
-      "retired": ["shape"],
-      "keep": ["\"shape\"", "the_shape_shown_in"]
+      "ruled": "2026-12-13, his words, reversing his 2026-12-05 choice of orientation, itself reversing his 2026-10-30 choice of shape",
+      "retired": ["orientation", "shape"],
+      "keep": ["\"shape\"", "\"orientation\"", "the_orientation_shown_in", "pytest_plugin"]
     },
     {
       "id": "image",
