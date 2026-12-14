@@ -118,3 +118,27 @@ def test_an_entry_that_keeps_no_shown_part_is_measured_again(tmp_path):
     record.write_text(json.dumps(written), encoding="utf-8")
 
     assert _margins(tmp_path).known(video) == (False, None)
+
+
+def _in(tmp_path: Path, folder: str) -> Path:
+    (tmp_path / folder).mkdir(exist_ok=True)
+    return tmp_path / folder
+
+
+def test_a_video_moved_since_it_was_measured_is_known_at_its_new_place(tmp_path):
+    video = _video(_in(tmp_path, "was"))
+    _margins(tmp_path).measure(video)
+    moved = video.rename(_in(tmp_path, "now") / video.name)
+
+    assert _margins(tmp_path).known(moved) == (True, PILLARBOXED)
+    written = json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
+    assert list(written) == [str(moved)]
+
+
+def test_a_namesake_still_at_its_own_place_is_not_taken_for_a_moved_video(tmp_path):
+    there = _video(_in(tmp_path, "one"))
+    _margins(tmp_path).measure(there)
+    other = _video(_in(tmp_path, "two"))
+    os.utime(other, ns=(there.stat().st_atime_ns, there.stat().st_mtime_ns))
+
+    assert _margins(tmp_path).known(other) == (False, None)
