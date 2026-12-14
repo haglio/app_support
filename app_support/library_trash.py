@@ -6,7 +6,7 @@ from app_support import library_layout, library_moves
 from app_support.json_store import locked_update, read_json_or_empty
 from app_support.pcloud.places import where_its_links_lead, where_pcloud_drive_shows_pcloud
 from app_support.trash_names import name_before_trash, spot_in_trash
-from app_support.video_names import strip_processing_suffixes
+from app_support.video_names import is_processed_stem
 
 TRASHED_FROM = "trashed_from"
 
@@ -58,14 +58,10 @@ def where_it_was(trashed: Path) -> Path | None:
     name = name_before_trash(trashed.name)
     stage = read_json_or_empty(record).get(TRASHED_FROM)
     if stage not in library_moves.STAGES_A_VERSION_IS_KEPT_IN:
-        stage = library_layout.ENHANCED if _is_named_as_an_enhanced_copy(name) else library_layout.ORIGINALS
+        stage = library_layout.ENHANCED if is_processed_stem(Path(name).stem) else library_layout.ORIGINALS
     return library_layout.filed_again(trashed, stage=stage).with_name(name)
 
 
 def _all_but_where_it_was_trashed_from(remembered: dict) -> dict | None:
     return {key: value for key, value in remembered.items() if key != TRASHED_FROM} or None
-
-
-def _is_named_as_an_enhanced_copy(name: str) -> bool:
-    return strip_processing_suffixes(Path(name).stem) != Path(name).stem
 

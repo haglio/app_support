@@ -7,6 +7,7 @@ from app_support.video_names import (
     full_video_id_of,
     generation_stem,
     is_named_by_its_id,
+    is_processed_stem,
     normalize_title,
     origin_stem,
     stable_title,
@@ -49,6 +50,10 @@ class TestNormalizeTitle:
     def test_keeps_a_trailing_word_or_number_that_is_no_hash(self):
         assert normalize_title("Jane-Doe-compilation") == "jane doe compilation"
         assert normalize_title("Jane-Doe-scene-1") == "jane doe scene 1"
+
+
+def test_a_stem_an_enhancer_named_is_processed_and_one_it_did_not_is_not():
+    assert [is_processed_stem("clip_apo8_gcg5_topaz"), is_processed_stem("clip")] == [True, False]
 
 
 class TestStripProcessingSuffixes:
