@@ -7,9 +7,16 @@ from pathlib import Path
 
 def git(root: Path, *args: str) -> str:
     """UTF-8 named, since the Windows code page cannot decode five of the bytes a UTF-8 source file can hold."""
-    done = subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, encoding="utf-8")
+    done = subprocess.run(["git", "-C", str(root), *args], check=False, capture_output=True,
+                          encoding="utf-8")
+    if done.returncode:
+        raise GitFailed(done.returncode, done.args, done.stdout, done.stderr)
     return done.stdout
+
+
+class GitFailed(subprocess.CalledProcessError):
+    def __str__(self) -> str:
+        return f"{super().__str__()}\n{self.stderr.strip()}"
 
 
 def files_at(root: Path, revision: str, wanted: Callable[[str], bool]) -> dict[str, str]:
