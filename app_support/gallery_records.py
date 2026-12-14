@@ -19,13 +19,13 @@ from app_support.video_action import STORED_ACTIONS_KEY
 from app_support.video_kind import classify
 from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, weight_for
 
-_STORED_ORIENTATION = "shape"
+_STORED_GEOMETRY = "shape"
 RECORD_COLUMNS = (
     "prompt_id", "source", "params_json", "output_files", "evolver_upscale",
     "positive_prompt", "negative_prompt", "seed",
     "recipe_category", "combined_labels", FAVORITE,
     "watch_completions", "watch_skips", "watch_locks",
-    _STORED_ORIENTATION, "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
+    _STORED_GEOMETRY, "video_seconds", "video_resolution", "video_aspect_ratio", "genau_flipped",
 )
 
 _SETTINGS = ("model", "style", "resolution", "aspect_ratio", "quality", "creativity")
@@ -39,7 +39,8 @@ INPUT_IMAGE_KEY = "input_image"
 SOURCE_IMAGE = "source_image"
 FRAME_OF_VIDEO = "frame_of_video"
 GENAU_SECTION, FLIPPED = "genau", "flipped"
-ORIENTATIONS = ("portrait", "landscape")
+GEOMETRIES = ("portrait", "landscape")
+RECORDED_GEOMETRY = "orientation"
 
 _ACTION_COLUMN, _ACTION_AS_READ = "recipe_category", "action"
 WATCH_COLUMNS = tuple((field, f"watch_{field}") for field in COUNT_FIELDS)
@@ -94,11 +95,11 @@ def params_of(row: dict) -> dict:
     return params if isinstance(params, dict) else {}
 
 
-def orientation_of(row: dict, video: PurePath | None) -> str | None:
-    if row.get(_STORED_ORIENTATION) in ORIENTATIONS:
-        return row[_STORED_ORIENTATION]
+def geometry_of(row: dict, video: PurePath | None) -> str | None:
+    if row.get(_STORED_GEOMETRY) in GEOMETRIES:
+        return row[_STORED_GEOMETRY]
     folders = PurePath(video).parent.parts if video is not None else ()
-    return next((folder for folder in reversed(folders) if folder in ORIENTATIONS), None)
+    return next((folder for folder in reversed(folders) if folder in GEOMETRIES), None)
 
 
 def _frame_names(row: dict) -> set[str]:
@@ -134,8 +135,8 @@ class GalleryReading:
             record[SOURCE_IMAGE] = {**record.get(SOURCE_IMAGE, {}), FRAME_OF_VIDEO: frame_of}
         counts = {field: int(row.get(column) or 0) for field, column in WATCH_COLUMNS}
         shown = record["video"]
-        if orientation := orientation_of(row, PurePath(where) if where else self._kept_at(row)):
-            shown["orientation"] = orientation
+        if geometry := geometry_of(row, PurePath(where) if where else self._kept_at(row)):
+            shown[RECORDED_GEOMETRY] = geometry
         shown["type"] = classify(genau=genau, excerpt=False, duration_seconds=(
             seconds if seconds is not None else row.get("video_seconds")))
         record.update({FAVORITE_KEY: bool(row.get(FAVORITE)),

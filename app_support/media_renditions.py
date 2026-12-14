@@ -10,10 +10,10 @@ _ORIGINAL_ROOT = "1_sorted"
 
 def _filed_under(video: Path) -> tuple[str, str] | None:
     try:
-        orientation, source, _name = video.relative_to(kino_folder.upscales_in(kino_folder.kino_dir())).parts
+        geometry, source, _name = video.relative_to(kino_folder.upscales_in(kino_folder.kino_dir())).parts
     except ValueError:
         return None
-    return orientation, source
+    return geometry, source
 
 
 def original_rendition(video_path: str | Path, media_root: str | Path | None) -> str:
@@ -26,9 +26,9 @@ def original_rendition(video_path: str | Path, media_root: str | Path | None) ->
     filed = _filed_under(video)
     if filed is None:
         return ""
-    orientation, source = filed
+    geometry, source = filed
     stem = video.stem.removesuffix(UPSCALE_SUFFIX)
-    original = Path(media_root) / _ORIGINAL_ROOT / source / orientation / (stem + video.suffix)
+    original = Path(media_root) / _ORIGINAL_ROOT / source / geometry / (stem + video.suffix)
     return str(original) if original.is_file() else ""
 
 

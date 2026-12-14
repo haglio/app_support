@@ -18,7 +18,7 @@ def test_the_upscales_sit_under_2d_ai_as_genaus_flicks_do():
     assert kino_folder.upscales_in(Path("C:/videos/kino")) == Path("C:/videos/kino/2D/AI")
 
 
-def test_an_upscale_is_filed_by_orientation_then_source():
+def test_an_upscale_is_filed_by_geometry_then_source():
     assert kino_folder.upscale_in(Path("C:/videos/kino"), "portrait", "provider", "video one") == \
         Path("C:/videos/kino/2D/AI/portrait/provider/video one_topaz.mp4")
 
