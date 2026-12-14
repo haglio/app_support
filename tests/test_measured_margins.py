@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from app_support.black_margins import ShownPart
-from app_support.measured_margins import MeasuredMargins, measured_margins_in
+from app_support.measured_margins import RECORD_ENV, MeasuredMargins, measured_margins_in, record_in
 
 PILLARBOXED = ShownPart(1440, 1080, 240, 0)
 
@@ -92,12 +92,24 @@ def test_a_record_written_keeps_what_another_app_wrote_meanwhile(tmp_path):
     assert _margins(tmp_path).known(second) == (True, PILLARBOXED)
 
 
-def test_the_record_lives_in_the_librarys_app_data_for_funestra(tmp_path):
+def test_the_record_lives_in_the_librarys_app_data_for_funestra(tmp_path, monkeypatch):
+    monkeypatch.delenv(RECORD_ENV, raising=False)
     margins = measured_margins_in(tmp_path, measure=_Measures())
 
     margins.measure(_video(tmp_path))
 
     assert (tmp_path / "app_data" / "funestra" / "black_margins.json").is_file()
+
+
+def test_a_test_run_that_names_a_record_of_its_own_leaves_the_librarys_record_alone(tmp_path, monkeypatch):
+    the_runs_own = tmp_path / "the_run" / "black_margins.json"
+    monkeypatch.setenv(RECORD_ENV, str(the_runs_own))
+
+    measured_margins_in(tmp_path / "library", measure=_Measures()).measure(_video(tmp_path))
+
+    assert record_in(tmp_path / "library") == the_runs_own
+    assert the_runs_own.is_file()
+    assert not (tmp_path / "library" / "app_data").exists()
 
 
 def test_each_video_measured_keeps_its_measurement_as_the_shown_part(tmp_path):
