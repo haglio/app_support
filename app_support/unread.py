@@ -49,7 +49,8 @@ def _names_read_anywhere(root) -> set[str]:
 
 
 def _package_modules(packages) -> list[Path]:
-    return sorted(path for package in packages for path in Path(package).rglob("*.py"))
+    return sorted(path for package in map(Path, packages)
+                  for path in ([package] if package.is_file() else package.rglob("*.py")))
 
 
 def not_allowed(found: dict[str, str], allowing) -> list[str]:
