@@ -108,6 +108,17 @@ def test_a_module_that_ends_the_interpreter_is_named_and_the_modules_after_it_ar
     assert "exit code 3" in swept.failures["toy_app.crash"]
 
 
+def test_a_module_that_crashes_the_interpreter_has_the_crash_said_in_words(tmp_path):
+    checkout = a_checkout(tmp_path / "toy_app_checkout", {
+        "toy_app/__init__.py": "",
+        "toy_app/crash.py": "import os\nos._exit(0xC0000409 - 2**32)\n",
+    })
+
+    swept = import_sweep.sweep(checkout, python=sys.executable)
+
+    assert "exit code 0xC0000409, a fail-fast" in swept.failures["toy_app.crash"]
+
+
 def a_module_that_hangs(hanging: Path, first: str = "") -> str:
     return (f"import os, pathlib, time\n{first}"
             f"pathlib.Path(r'{hanging}.part').write_text(str(os.getpid()))\n"
