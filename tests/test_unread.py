@@ -119,6 +119,20 @@ def test_a_dataclass_field_nothing_reads_is_reported(tmp_path):
         unread.assert_no_dataclass_field_goes_unread(root, [root / "pkg"])
 
 
+def test_a_dataclass_field_read_only_in_a_module_at_the_repos_top_is_read(tmp_path):
+    root = _tree(tmp_path, {
+        "pkg/__init__.py": "",
+        "pkg/records.py": (
+            "from dataclasses import dataclass\n\n\n"
+            "@dataclass\n"
+            "class Record:\n"
+            "    read_at_the_top: int = 0\n"
+        ),
+        "app.py": "def go(r):\n    return r.read_at_the_top\n",
+    })
+    assert unread.dataclass_fields(root, [root / "pkg", root / "app.py"]) == []
+
+
 def test_a_name_the_repo_allows_is_left_out_of_the_report(tmp_path):
     root = _tree(tmp_path, {
         "pkg/__init__.py": "",
