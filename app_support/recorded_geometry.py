@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from app_support.library_layout import GEOMETRIES
 
-RECORDED_GEOMETRY = "orientation"
-_READ_UNDER = ("geometry", RECORDED_GEOMETRY)
+RECORDED_GEOMETRY = "geometry"
+_READ_UNDER = (RECORDED_GEOMETRY, "orientation")
 
 
 def geometry_recorded_in(record: dict) -> str:
