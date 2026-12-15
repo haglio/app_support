@@ -16,6 +16,7 @@ from app_support.gallery_rows import (
     made_here,
 )
 from app_support.library_layout import GEOMETRIES
+from app_support.recorded_geometry import RECORDED_GEOMETRY
 from app_support.video_action import STORED_ACTIONS_KEY
 from app_support.video_kind import classify
 from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, weight_for
@@ -40,7 +41,6 @@ INPUT_IMAGE_KEY = "input_image"
 SOURCE_IMAGE = "source_image"
 FRAME_OF_VIDEO = "frame_of_video"
 GENAU_SECTION, FLIPPED = "genau", "flipped"
-RECORDED_GEOMETRY = "orientation"
 
 _ACTION_COLUMN, _ACTION_AS_READ = "recipe_category", "action"
 WATCH_COLUMNS = tuple((field, f"watch_{field}") for field in COUNT_FIELDS)
