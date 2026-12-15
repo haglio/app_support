@@ -46,4 +46,3 @@ KEEP_OUT_OF_ALT_TAB_EVERY_S  # app_support/window_family.py, read by fun_time an
 Bell  # app_support/bell.py, the shape fun_time's dispatch loop waits on (fun_time/command_bell.py)
 
 # --- accepted only until every caller has stopped passing it ---
-the_orientation_shown_in  # app_support/origenerator_handoff.py, read by origenerator until it says the_geometry_shown_in
