@@ -57,7 +57,7 @@ def test_a_sites_video_carries_what_its_row_and_the_image_it_was_made_from_say()
 
     assert (record["video"], record["source_image"]) == (
         {"prompt": "a slow walk", "model": "Video Model", "resolution": "720p", "seed": "11",
-         "action": "alpha", "labels": ["alpha", "beta"], "orientation": "portrait",
+         "action": "alpha", "labels": ["alpha", "beta"], "geometry": "portrait",
          "type": "full_length"},
         {"positive_prompt": "a quiet shore", "seed": "22", "model": "Image Model"})
 
@@ -108,7 +108,7 @@ def test_a_videos_geometry_is_the_one_its_row_holds_or_else_the_folder_it_is_fil
             _outside("v2", f"{_KINO}/scene two.mp4", params={}),
             _outside("v3", "L:/library/elsewhere/scene three.mp4", params={})]
 
-    assert [_record(rows, place)["video"].get("orientation") for place in (
+    assert [_record(rows, place)["video"].get("geometry") for place in (
         f"{_KINO}/scene one.mp4", f"{_KINO}/scene two.mp4", "L:/library/elsewhere/scene three.mp4")
     ] == ["landscape", "portrait", None]
 
