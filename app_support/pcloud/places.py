@@ -4,7 +4,7 @@ import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from app_support.mirrored_tree import relative_under
+from app_support.mirrored_tree import below_folder, folder_text, relative_under
 
 LONG_PATH_PREFIX = "\\\\?\\"
 
@@ -43,13 +43,14 @@ def folders_kept_in_pcloud(library_root: Path) -> dict[str, str]:
 class CloudPlaces:
     def __init__(self, folders: Mapping[Path | str, str]) -> None:
         self._folders = [(Path(local), cloud.rstrip("/")) for local, cloud in folders.items()]
+        self._looked_for_in = [(folder_text(local), cloud) for local, cloud in self._folders]
 
     def cloud_path_of(self, path: Path) -> str | None:
-        for local, cloud in self._folders:
-            relative = relative_under(path, local, ask_the_disk=False)
-            if relative is not None:
-                spelled = Path(os.path.abspath(path)).parts
-                return "/".join([cloud, *spelled[len(spelled) - len(relative.parts):]])
+        spelled = folder_text(path)
+        for folder, cloud in self._looked_for_in:
+            below = below_folder(spelled, folder)
+            if below is not None:
+                return "/".join([cloud, *below.split(os.sep)]) if below else cloud
         return None
 
     def local_path_of(self, cloud_path: str) -> Path | None:

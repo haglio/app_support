@@ -10,6 +10,7 @@ from app_support.mirrored_tree import (
     mirrored_source,
     record_path,
     records_under,
+    relative_under,
 )
 
 
@@ -69,6 +70,16 @@ def test_a_root_spelled_in_another_case_still_holds_its_files(tmp_path: Path):
     assert mirrored_path(
         library / "clip.mp4", roots=(shouted,), mirror_root=records, suffix=".json"
     ) == records / "clip.json"
+
+
+def test_a_file_under_a_root_spelled_in_another_case_keeps_its_own_capitals(tmp_path: Path):
+    shouted = Path(str(tmp_path / "library").upper())
+
+    assert str(relative_under(tmp_path / "library" / "Clips" / "Loop.mp4", shouted)) == str(Path("Clips", "Loop.mp4"))
+
+
+def test_a_folder_whose_name_only_begins_the_same_holds_nothing_of_the_others(tmp_path: Path):
+    assert relative_under(tmp_path / "library of old" / "loop.mp4", tmp_path / "library") is None
 
 
 def test_the_suffix_is_the_callers_since_not_every_mirrored_tree_holds_records(
