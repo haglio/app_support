@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
+from app_support import moved_videos
 from app_support.moved_videos import key_it_was_kept_under
 
 
@@ -50,3 +51,21 @@ def test_only_the_keys_a_record_still_trusts_are_considered(tmp_path):
     kept = str(tmp_path / "was" / "scene.mp4")
 
     assert key_it_was_kept_under([kept], moved, trusted=lambda key: False) is None
+
+
+def test_the_keys_of_other_videos_are_passed_over_without_taking_each_one_apart(tmp_path, monkeypatch):
+    moved = _video(tmp_path / "now")
+    was = str(tmp_path / "was" / "scene.mp4")
+    taken_apart = []
+    monkeypatch.setattr(moved_videos, "PureWindowsPath",
+                        lambda key: taken_apart.append(key) or PureWindowsPath(key))
+
+    found = key_it_was_kept_under([*(str(tmp_path / "was" / f"other {n}.mp4") for n in range(50)), was], moved)
+
+    assert (found, set(taken_apart)) == (was, {was})
+
+
+def test_a_video_whose_name_only_ends_the_same_is_another_video(tmp_path):
+    moved = _video(tmp_path / "now")
+
+    assert key_it_was_kept_under([str(tmp_path / "was" / "another scene.mp4")], moved) is None

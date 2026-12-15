@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 from app_support.black_margins import ShownPart, shown_part_of
-from app_support.json_store import locked_update, read_json_or_empty
+from app_support.json_store import locked_update, read_json
 from app_support.moved_videos import key_it_was_kept_under
+from app_support.written_file import ReadWhenChanged
 
 RECORD_NAME = "black_margins.json"
 RECORD_ENV = "HAGLIO_BLACK_MARGINS_RECORD"
@@ -20,18 +22,26 @@ def _stamp(video: Path) -> list[int] | None:
     return [stat.st_size, stat.st_mtime_ns]
 
 
+def _nothing_measured_if_unreadable(record: Path) -> dict:
+    try:
+        return read_json(record)
+    except ValueError:
+        return {}
+
+
 class MeasuredMargins:
     KEY = "shown_part"
 
     def __init__(self, record: Path, *, measure: Callable[[Path], ShownPart | None] = shown_part_of) -> None:
         self._record = record
         self._measure = measure
+        self._kept = ReadWhenChanged(record, _nothing_measured_if_unreadable, guard=threading.Lock())
 
     def on_disk(self, video: Path) -> bool:
         return _stamp(Path(video)) is not None
 
     def known(self, video: Path) -> tuple[bool, ShownPart | None]:
-        record = read_json_or_empty(self._record)
+        record = self._kept.latest() or {}
         entry = record.get(str(video)) or self._followed_here(record, Path(video))
         if not isinstance(entry, dict) or entry.get("stamp") != _stamp(Path(video)) or self.KEY not in entry:
             return False, None
