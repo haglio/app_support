@@ -6,7 +6,7 @@ from itertools import product
 from pathlib import Path, PurePath
 
 from app_support import funscript, haglio_settings, mirrored_tree
-from app_support.video_names import strip_processing_suffixes
+from app_support.video_names import VIDEO_SUFFIXES, strip_processing_suffixes
 
 ITEMS = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
 METADATA, FUNSCRIPTS, AUDIO = "metadata", "funscripts", "audio"
@@ -86,6 +86,14 @@ def kept_for(item: Path) -> tuple[Path | None, Path | None, Path | None]:
 
 def original_of(enhanced: Path) -> Path | None:
     return _beside(enhanced, ITEMS, lambda filed: ORIGINALS, Path(enhanced).suffix)
+
+
+def original_on_disk(enhanced: Path) -> Path | None:
+    where = original_of(enhanced)
+    if where is None:
+        return None
+    return next((found for suffix in dict.fromkeys((where.suffix, *VIDEO_SUFFIXES))
+                 if (found := where.with_suffix(suffix)).is_file()), None)
 
 
 def funscript_of(video: Path) -> Path | None:

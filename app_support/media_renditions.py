@@ -20,9 +20,9 @@ def original_rendition(video_path: str | Path, media_root: str | Path | None) ->
     if not video_path or media_root is None:
         return ""
     video = Path(video_path)
-    among_the_originals = library_layout.original_of(video)
-    if among_the_originals is not None:
-        return str(among_the_originals) if among_the_originals.is_file() else ""
+    if library_layout.place_filed_at(video) is not None:
+        found = library_layout.original_on_disk(video)
+        return "" if found is None else str(found)
     filed = _filed_under(video)
     if filed is None:
         return ""

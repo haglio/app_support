@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import haglio_settings, library_layout
-from app_support.video_names import could_be_finished, strip_processing_suffixes
+from app_support.video_names import VIDEO_SUFFIXES, could_be_finished, strip_processing_suffixes
 
 GONE, ENHANCED_GONE, MOVED = "gone", "enhanced gone", "moved"
 REDATED, DATED_LATER = "redated", "dated later"
@@ -117,7 +117,10 @@ def _where_it_went(gone: Path, same_size: list[Path]) -> Path | None:
 
 
 def _its_original_stays(path: Path, after: dict[Path, Kept]) -> bool:
-    return _stage_of(path) == library_layout.ENHANCED and library_layout.original_of(path) in after
+    if _stage_of(path) != library_layout.ENHANCED:
+        return False
+    original = library_layout.original_of(path)
+    return any(original.with_suffix(suffix) in after for suffix in VIDEO_SUFFIXES)
 
 
 def _stage_of(path: Path) -> str | None:
