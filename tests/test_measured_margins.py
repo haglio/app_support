@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 
+from app_support import measured_margins
 from app_support.black_margins import ShownPart
+from app_support.json_store import read_json
 from app_support.measured_margins import RECORD_ENV, MeasuredMargins, measured_margins_in, record_in
 
 PILLARBOXED = ShownPart(1440, 1080, 240, 0)
@@ -154,3 +156,36 @@ def test_a_namesake_still_at_its_own_place_is_not_taken_for_a_moved_video(tmp_pa
     os.utime(other, ns=(there.stat().st_atime_ns, there.stat().st_mtime_ns))
 
     assert _margins(tmp_path).known(other) == (False, None)
+
+
+def test_the_record_is_read_once_however_many_videos_are_asked_about_until_it_is_written_again(tmp_path, monkeypatch):
+    videos = [_video(tmp_path, f"scene {n}.mp4") for n in range(5)]
+    for video in videos[:4]:
+        _margins(tmp_path).measure(video)
+    record = tmp_path / "record.json"
+    os.utime(record, ns=(1, 1))
+    margins = _margins(tmp_path)
+    reads = []
+    monkeypatch.setattr(measured_margins, "read_json", lambda path: reads.append(path) or read_json(path))
+
+    asked = [margins.known(video) for _ in range(3) for video in videos]
+    _margins(tmp_path).measure(videos[4])
+
+    assert asked == [*[(True, PILLARBOXED)] * 4, (False, None)] * 3
+    assert reads == [record]
+    assert margins.known(videos[4]) == (True, PILLARBOXED)
+
+
+def test_a_record_another_app_is_busy_with_leaves_what_was_last_read_standing(tmp_path, monkeypatch):
+    video = _video(tmp_path)
+    margins = _margins(tmp_path)
+    margins.measure(video)
+    margins.known(video)
+
+    def busy(path: Path) -> dict:
+        raise PermissionError(path)
+
+    monkeypatch.setattr(measured_margins, "read_json", busy)
+    os.utime(tmp_path / "record.json", ns=(1, 1))
+
+    assert margins.known(video) == (True, PILLARBOXED)
