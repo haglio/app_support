@@ -14,8 +14,7 @@ from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import CHUNK_BYTES, OPENS_A_FILE, Entry, Fetcher, NotInPCloud
 from app_support.pcloud.places import (
     CloudPlaces,
-    library_in_pcloud,
-    where_pcloud_drive_shows_pcloud,
+    folders_kept_in_pcloud,
 )
 from app_support.pcloud.server import LoopbackServer
 from app_support.pcloud.sign_in import signed_in_pcloud
@@ -145,11 +144,8 @@ def from_settings(*, environ: Mapping[str, str] = os.environ, settings: dict | N
         return None
     store = ChunkStore(Path(asked.get("cache_folder") or haglio_settings.the_computers_haglio_folder() / "pcloud_cache"))
     fetcher = Fetcher(pcloud, store)
-    return PCloudLibrary(CloudPlaces(asked.get("folders") or _folders_kept_in_pcloud(settings)), fetcher, store,
+    folders = asked.get("folders") or folders_kept_in_pcloud(Path(settings["library_root"]))
+    return PCloudLibrary(CloudPlaces(folders), fetcher, store,
                          cap_bytes=int(asked.get("cache_gigabytes", 20) * _GIGABYTE),
                          leave_free_bytes=int(asked.get("leave_free_gigabytes", 10) * _GIGABYTE))
 
-
-def _folders_kept_in_pcloud(settings: dict) -> dict[str, str]:
-    root = Path(settings["library_root"])
-    return {str(root): library_in_pcloud(root), **{str(drive): "/" for drive in where_pcloud_drive_shows_pcloud()}}

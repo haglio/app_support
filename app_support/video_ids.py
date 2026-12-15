@@ -26,21 +26,11 @@ def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:
     return ((records, mirrored_tree.library_roots_beside(records)),)
 
 
-def _record_of_what_a_pcloud_drive_shows(video: Path, records: Path) -> Path | None:
-    library = Path(haglio_settings.value("library_root"))
-    in_pcloud = places.library_in_pcloud(library).strip("/").split("/")
-    for drive in places.where_pcloud_drive_shows_pcloud():
-        for root in mirrored_tree.library_roots_beside(drive.joinpath(*in_pcloud) / records.name):
-            relative = mirrored_tree.relative_under(video, root, ask_the_disk=False)
-            if relative is not None:
-                return (records / relative).with_suffix(".json")
-    return None
-
-
 def record_of(video: Path) -> Path | None:
-    records = _library_records()
-    return (_record_of_what_a_pcloud_drive_shows(video, records)
-            or mirrored_tree.record_path(video, records))
+    pcloud = places.CloudPlaces(places.folders_kept_in_pcloud(Path(haglio_settings.value("library_root"))))
+    in_pcloud = pcloud.cloud_path_of(video)
+    in_the_library = None if in_pcloud is None else pcloud.local_path_of(in_pcloud)
+    return mirrored_tree.record_path(in_the_library or video, _library_records())
 
 
 def recorded_id(record: dict) -> str | None:
