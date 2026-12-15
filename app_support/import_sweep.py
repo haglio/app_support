@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support.exit_codes import exit_code_said
 from app_support.subprocess_utils import ending_together, hidden_subprocess_kwargs
 
 __all__ = ["EACH_WITHIN_S", "NothingToSweep", "Sweep", "main", "sweep"]
@@ -89,7 +90,7 @@ class _Interpreter:
                         child.wait()
                         return f"it did not finish importing within {self.each_within_s:g} s"
                     time.sleep(_POLL_S)
-        return (f"the interpreter ended with exit code {child.returncode} while importing it:\n"
+        return (f"the interpreter ended with {exit_code_said(child.returncode)} while importing it:\n"
                 f"{said.read_text(encoding='utf-8', errors='replace')}")
 
 
