@@ -169,3 +169,21 @@ def test_a_whole_copy_kept_in_the_store_counts_toward_its_cap(tmp_path: Path):
     store.trim(cap_bytes=20, keeping={"2-2"})
 
     assert (whole.read_bytes(), store.has("1-1", 0)) == (b"x" * 15, False)
+
+
+def test_a_full_store_is_brought_far_enough_under_its_cap_to_keep_more_before_the_next_look(tmp_path: Path):
+    looks, now = _Looks(), [1_000_000.0]
+    store = ChunkStore(tmp_path, now=lambda: now[0], look_through=looks)
+    for n in range(110):
+        _kept(store, f"{n}-{n}", 0, b"x" * 10)
+        now[0] += 1
+    store.trim(cap_bytes=1000, keeping=set())
+    made = []
+    for n in range(110, 116):
+        _kept(store, f"{n}-{n}", 0, b"x" * 10)
+        now[0] += 1
+        store.trim(cap_bytes=1000, keeping=set())
+        made.append(looks.made)
+
+    assert made == [1, 1, 1, 1, 1, 2]
+    assert sum(file.size for file in every_file_kept(tmp_path)) == 950

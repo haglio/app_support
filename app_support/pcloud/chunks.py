@@ -12,6 +12,7 @@ from app_support.file_channel import write_whole
 
 ABANDONED_AFTER_S = 60
 _BEING_WRITTEN = (".partial", ".tmp")
+_PERCENT_FREED_PAST_A_LIMIT = 5
 
 
 @dataclass(frozen=True)
@@ -108,14 +109,20 @@ class ChunkStore:
             self._kept_since = 0
         held = sorted(self._look_through(self._folder), key=lambda file: file.last_read)
         total = sum(file.size for file in held)
-        if held:
-            allowed = min(cap_bytes, total + self._free_bytes() - leave_free_bytes)
-            for file in held:
-                if total <= allowed:
-                    break
-                if file.key not in keeping and self._removed(Path(file.path)):
-                    total -= file.size
+        allowed = min(cap_bytes, total + self._free_bytes() - leave_free_bytes) if held else cap_bytes
+        if total > allowed:
+            room = cap_bytes // 100 * _PERCENT_FREED_PAST_A_LIMIT
+            total -= self._free_the_longest_unread(held, total - allowed + room, keeping)
         self._held_when_looked = total
+
+    def _free_the_longest_unread(self, held: list[KeptFile], wanted_bytes: int, keeping: set[str]) -> int:
+        freed = 0
+        for file in held:
+            if freed >= wanted_bytes:
+                break
+            if file.key not in keeping and self._removed(Path(file.path)):
+                freed += file.size
+        return freed
 
     def _may_hold_too_much(self, cap_bytes: int, leave_free_bytes: int) -> bool:
         if self._held_when_looked is None:
