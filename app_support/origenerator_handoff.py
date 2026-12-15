@@ -92,9 +92,6 @@ def the_geometry_shown_in(place: Path, *, by: Process) -> str | None:
     return mark[3] or "both"
 
 
-the_orientation_shown_in = the_geometry_shown_in
-
-
 def withdraw_the_offer(*places: Path) -> None:
     for place in places:
         for left in (OFFER, SHOWING):
