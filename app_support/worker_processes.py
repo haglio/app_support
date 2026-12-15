@@ -17,6 +17,7 @@ import pytest
 
 from app_support import win32
 from app_support.computer_load import memory_status, read_computer_seconds
+from app_support.exit_codes import exit_code_said
 
 TESTS_DEALT_AT_A_TIME_WHEN_STOPPING_AT_A_FAILURE = 2
 BLAS_THREADS_A_WORKER_RUNS = "1"
@@ -91,17 +92,6 @@ _PID_FOLDER = pytest.StashKey[Path]()
 _WORKERS = pytest.StashKey[dict]()
 _PID_FOLDER_INPUT = "app_support_worker_pid_folder"
 _SECONDS_A_WORKER_IS_GIVEN_TO_END = 30
-_ENDINGS = {
-    1: "the code pytest-timeout ends a worker with after reporting the timeout, and the one "
-       "another program's TerminateProcess or taskkill gives it",
-    0xC0000005: "an access violation",
-    0xC0000017: "no memory left to give it",
-    0xC00000FD: "a stack overflow",
-    0xC000012D: "the computer's commit limit reached",
-    0xC0000374: "a corrupted heap",
-    0xC0000409: "a fail-fast: the C runtime's abort ends a program this way, and with it Qt's qFatal "
-                "and a C++ exception nothing caught, running out of memory among them",
-}
 
 
 class _MemoryCounters(ctypes.Structure):
@@ -161,9 +151,7 @@ def how_it_ended(code: int | None, peak_commit: int | None, least_free: tuple[in
     if code is None:
         said = f"it had still not ended {_SECONDS_A_WORKER_IS_GIVEN_TO_END} s later"
     else:
-        said = f"it ended with exit code {code if code < 256 else hex(code).upper().replace('X', 'x')}"
-        if code in _ENDINGS:
-            said += f", {_ENDINGS[code]}"
+        said = f"it ended with {exit_code_said(code)}"
     if peak_commit is not None:
         said += f"; it had committed at most {peak_commit / _GB:.2f} GB"
     free, limit = least_free
