@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support.siblings import RENAMED_SIBLINGS, sibling_checkout
+from app_support.unread import python_sources
 
 FAMILY_IMPORT_NAMES: Mapping[str, str] = {
     "serial": "pyserial",
@@ -89,16 +90,11 @@ class _TopLevelImports(ast.NodeVisitor):
             self.names.add(node.module.split(".")[0])
 
 
-def _sources(package: Path) -> list[Path]:
-    package = Path(package)
-    return [package] if package.is_file() else sorted(package.rglob("*.py"))
-
-
 def _imported_names(root: Path, packages: Iterable[Path], *,
                     optional: bool = False) -> dict[str, list[str]]:
     found: dict[str, set[str]] = {}
     for package in packages:
-        for path in _sources(package):
+        for path in python_sources(package):
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
             except (SyntaxError, UnicodeDecodeError):
