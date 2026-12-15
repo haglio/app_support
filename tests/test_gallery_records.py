@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import json
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 
 from app_support.gallery_records import (
     RECORD_COLUMNS,
     GalleryReading,
     aspect_ratio,
+    full_video_item_of,
+    library_file_of,
     model_label,
+    seconds_into_full_video,
     size_labels,
+    title_of,
+    version_group_of,
 )
 
 _FRAME = "frame-one.png"
@@ -218,3 +223,27 @@ def test_a_video_made_here_carries_the_size_its_row_keeps():
     shown = _record([video], f"{_KINO}/wan22_i2v_00001__topaz.mp4")["video"]
 
     assert (shown["resolution"], shown["aspect_ratio"]) == ("832x480", "16:9")
+
+
+def test_a_row_names_the_group_of_versions_its_video_is_in():
+    assert version_group_of({"params_json": json.dumps({"version_group": "Alpha Study"})}) == "Alpha Study"
+    assert version_group_of({"params_json": json.dumps({"version_group": ""})}) is None
+    assert version_group_of({}) is None
+
+
+def test_a_row_names_its_video_and_where_in_which_full_video_it_starts():
+    cut = {"trimmed_from": "full",
+           "params_json": json.dumps({"title": "Alpha Study", "seconds_into_full_video": 12})}
+
+    assert (title_of(cut), full_video_item_of(cut), seconds_into_full_video(cut)) == ("Alpha Study", "full", 12.0)
+    assert (title_of({}), full_video_item_of({"trimmed_from": ""}), seconds_into_full_video({})) == (
+        None, None, None)
+
+
+def test_the_library_file_of_a_row_is_the_first_by_name_of_its_files_kept_in_the_library():
+    row = {"output_files": json.dumps([{"filename": "alpha.mp4"},
+                                       {"filename": "beta.mp4", "library_path": "lib/beta.mp4"},
+                                       {"filename": "alpha.mp4", "library_path": "lib/alpha.mp4"}])}
+
+    assert library_file_of(row) == PurePath("lib/alpha.mp4")
+    assert library_file_of({"output_files": json.dumps([{"filename": "alpha.mp4"}])}) is None

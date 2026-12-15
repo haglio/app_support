@@ -9,6 +9,7 @@ from app_support.video_names import (
     is_named_by_its_id,
     is_partial,
     is_processed_stem,
+    names_the_performer,
     normalize_title,
     origin_stem,
     stable_title,
@@ -216,3 +217,16 @@ def test_a_record_that_names_no_full_video_answers_none():
 def test_a_name_still_being_written_is_partial_whatever_its_capitals():
     assert [is_partial(name) for name in ("video one.partial.1234", "video one.PARTIAL.mp4", "video one.mp4")] == [
         True, True, False]
+
+
+def test_a_video_names_a_performer_when_every_word_of_the_name_is_in_it():
+    assert names_the_performer("Jane Doe - Alpha Study 3", "jane doe")
+    assert not names_the_performer("Jane Roe - Alpha Study 3", "Jane Doe")
+
+
+def test_a_performer_spelled_with_other_doubled_letters_is_the_same_performer():
+    assert names_the_performer("Anna Dooe - Alpha Study", "Ana Doe")
+
+
+def test_no_video_names_a_performer_nobody_named():
+    assert not names_the_performer("Alpha Study", "")

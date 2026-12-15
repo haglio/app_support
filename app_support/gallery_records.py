@@ -41,6 +41,10 @@ INPUT_IMAGE_KEY = "input_image"
 SOURCE_IMAGE = "source_image"
 FRAME_OF_VIDEO = "frame_of_video"
 GENAU_SECTION, FLIPPED = "genau", "flipped"
+VERSION_GROUP_KEY = "version_group"
+TITLE_KEY = "title"
+CUT_FROM = "trimmed_from"
+SECONDS_INTO_FULL_VIDEO_KEY = "seconds_into_full_video"
 
 _ACTION_COLUMN, _ACTION_AS_READ = "recipe_category", "action"
 WATCH_COLUMNS = tuple((field, f"watch_{field}") for field in COUNT_FIELDS)
@@ -95,6 +99,28 @@ def params_of(row: dict) -> dict:
     return params if isinstance(params, dict) else {}
 
 
+def version_group_of(row: dict) -> str | None:
+    return params_of(row).get(VERSION_GROUP_KEY) or None
+
+
+def title_of(row: dict) -> str | None:
+    return params_of(row).get(TITLE_KEY) or None
+
+
+def full_video_item_of(row: dict) -> str | None:
+    return row.get(CUT_FROM) or None
+
+
+def seconds_into_full_video(row: dict) -> float | None:
+    seconds = params_of(row).get(SECONDS_INTO_FULL_VIDEO_KEY)
+    return float(seconds) if isinstance(seconds, (int, float)) else None
+
+
+def library_file_of(row: dict) -> PurePath | None:
+    kept = [entry["library_path"] for entry in file_entries(row) if entry.get("library_path")]
+    return PurePath(min(kept)) if kept else None
+
+
 def geometry_of(row: dict, video: PurePath | None) -> str | None:
     if row.get(_STORED_GEOMETRY) in GEOMETRIES:
         return row[_STORED_GEOMETRY]
@@ -135,7 +161,7 @@ class GalleryReading:
             record[SOURCE_IMAGE] = {**record.get(SOURCE_IMAGE, {}), FRAME_OF_VIDEO: frame_of}
         counts = {field: int(row.get(column) or 0) for field, column in WATCH_COLUMNS}
         shown = record["video"]
-        if geometry := geometry_of(row, PurePath(where) if where else self._kept_at(row)):
+        if geometry := geometry_of(row, PurePath(where) if where else library_file_of(row)):
             shown[RECORDED_GEOMETRY] = geometry
         shown["type"] = classify(genau=genau, excerpt=False, duration_seconds=(
             seconds if seconds is not None else row.get("video_seconds")))
@@ -174,9 +200,3 @@ class GalleryReading:
                 if other is not video and SOURCE_IMAGE not in kept and kept["video"].get("prompt"):
                     return kept["video"]
         return None
-
-    @staticmethod
-    def _kept_at(row: dict) -> PurePath | None:
-        kept = next((entry.get("library_path") for entry in file_entries(row)
-                     if entry.get("library_path")), None)
-        return PurePath(kept) if kept else None
