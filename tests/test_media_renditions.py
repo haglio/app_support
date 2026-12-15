@@ -72,6 +72,16 @@ def test_a_video_in_kinos_trash_has_no_original(kino, media_root):
     assert original_rendition(str(trashed), media_root) == ""
 
 
+def test_an_enhanced_video_in_the_library_finds_its_original_of_another_file_type(kino, media_root):
+    folder = "items/{}/videos/2D/landscape/non_AI/full/a_source"
+    original = media_root / folder.format("originals") / "video one.mkv"
+    original.parent.mkdir(parents=True)
+    original.write_bytes(b"")
+
+    assert original_rendition(media_root / folder.format("enhanced") / "video one_apo8_iris2.mp4",
+                              media_root) == str(original)
+
+
 def test_video_outside_the_library(kino, media_root):
     assert original_rendition(r"C:\elsewhere\abc_topaz.mp4", media_root) == ""
 

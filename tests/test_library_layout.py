@@ -111,6 +111,23 @@ def test_a_video_and_its_enhanced_version_share_one_funscript_kept_out_of_the_st
                                 ("inbox", "video one.mp4"))] == [script, script, script]
 
 
+def test_an_enhanced_video_finds_its_original_whatever_file_type_the_original_is(tmp_path):
+    folder = "videos/2D/landscape/non_AI/full/a_source"
+    original = tmp_path / "items/originals" / folder / "video one.mkv"
+    original.parent.mkdir(parents=True)
+    original.write_bytes(b"v")
+
+    assert library_layout.original_on_disk(
+        tmp_path / "items/enhanced" / folder / "video one_apo8_iris2.mp4") == original
+
+
+def test_an_enhanced_video_whose_original_is_away_finds_none(tmp_path):
+    folder = "videos/2D/landscape/non_AI/full/a_source"
+
+    assert library_layout.original_on_disk(
+        tmp_path / "items/enhanced" / folder / "video one_apo8_iris2.mp4") is None
+
+
 def test_a_trashed_videos_funscript_is_in_the_funscripts_own_trash():
     folder = "videos/VR/equirect_180_sbs/non_AI/full/other"
 

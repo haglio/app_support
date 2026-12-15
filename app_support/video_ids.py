@@ -9,11 +9,11 @@ from pathlib import Path
 from app_support import haglio_settings, kino_folder, library_layout, mirrored_tree
 from app_support.json_store import locked_update, read_json_or_empty
 from app_support.pcloud import places
+from app_support.video_names import VIDEO_SUFFIXES
 
 ID_KEY = "id"
 REFERENCE_ID_KEY = "video_id"
 REFERENCE_PATH_KEY = "video_path"
-VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v")
 
 
 def _library_records() -> Path:

@@ -72,6 +72,17 @@ def test_an_enhanced_version_gone_while_its_original_stays_is_reported_as_such(t
         Change(library_changes.ENHANCED_GONE, Path(f"{ENHANCED}/video one_topaz.mp4"))]
 
 
+def test_an_enhanced_version_gone_while_its_original_of_another_file_type_stays_is_reported(tmp_path):
+    _file(tmp_path, f"{ORIGINALS}/video one.mkv")
+    enhanced = _file(tmp_path, f"{ENHANCED}/video one_topaz.mp4", size=40)
+    before = library_changes.recorded(tmp_path)
+
+    enhanced.unlink()
+
+    assert library_changes.unmeant(before, library_changes.recorded(tmp_path)) == [
+        Change(library_changes.ENHANCED_GONE, Path(f"{ENHANCED}/video one_topaz.mp4"))]
+
+
 def test_a_file_sent_to_the_trash_while_the_job_ran_is_not_reported(tmp_path):
     video = _file(tmp_path, f"{ORIGINALS}/video one.mp4")
     before = library_changes.recorded(tmp_path)

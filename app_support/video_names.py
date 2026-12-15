@@ -20,6 +20,7 @@ _QUALITY_TOKENS_HOLDING_A_SEPARATOR = tuple(token for token in QUALITY_TOKENS if
 
 _HASH_TOKEN = re.compile(r"[a-z0-9]{6,12}")
 
+VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v")
 UPSCALE_SUFFIX = "_topaz"
 
 PARTIAL_MARK = ".partial."
