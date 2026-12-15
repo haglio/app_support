@@ -35,6 +35,11 @@ def library_in_pcloud(root: Path, *, pcloud_drives: Sequence[Path] | None = None
     return "/" + "/".join(root.parts[1:])
 
 
+def folders_kept_in_pcloud(library_root: Path) -> dict[str, str]:
+    return {str(library_root): library_in_pcloud(library_root),
+            **{str(drive): "/" for drive in where_pcloud_drive_shows_pcloud()}}
+
+
 class CloudPlaces:
     def __init__(self, folders: Mapping[Path | str, str]) -> None:
         self._folders = [(Path(local), cloud.rstrip("/")) for local, cloud in folders.items()]
