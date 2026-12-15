@@ -811,14 +811,18 @@ class _LASTINPUTINFO(ctypes.Structure):
 _TICKS_WRAP = 2**32
 
 
+def seconds_since_tick(tick: int, *, kernel32=_kernel32) -> float:
+    now = _declare(kernel32(), "GetTickCount", wintypes.DWORD)()
+    return ((now - tick) % _TICKS_WRAP) / 1000
+
+
 def seconds_since_input(*, user32=_user32, kernel32=_kernel32) -> float:
     info = _LASTINPUTINFO(cbSize=ctypes.sizeof(_LASTINPUTINFO))
     last_input = _declare(user32(), "GetLastInputInfo",
                           wintypes.BOOL, ctypes.POINTER(_LASTINPUTINFO))
     if not last_input(ctypes.pointer(info)):
         raise OSError("GetLastInputInfo failed")
-    now = _declare(kernel32(), "GetTickCount", wintypes.DWORD)()
-    return ((now - info.dwTime) % _TICKS_WRAP) / 1000
+    return seconds_since_tick(info.dwTime, kernel32=kernel32)
 
 
 def force_foreground_window(hwnd: int, *, user32=_user32, kernel32=_kernel32) -> bool:
