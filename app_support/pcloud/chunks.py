@@ -2,26 +2,55 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
+from app_support.file_channel import write_whole
+
 ABANDONED_AFTER_S = 60
-_BEING_WRITTEN = frozenset({".partial", ".tmp"})
+_BEING_WRITTEN = (".partial", ".tmp")
+
+
+@dataclass(frozen=True)
+class KeptFile:
+    key: str
+    path: str
+    size: int
+    last_read: float
+
+
+def every_file_kept(folder: Path) -> Iterator[KeptFile]:
+    if not folder.is_dir():
+        return
+    with os.scandir(folder) as keys:
+        for key in keys:
+            if not key.is_dir():
+                continue
+            with os.scandir(key.path) as files:
+                for file in files:
+                    if not file.name.endswith(_BEING_WRITTEN):
+                        stat = file.stat()
+                        yield KeptFile(key.name, file.path, stat.st_size, stat.st_mtime)
 
 
 class Claim:
-    def __init__(self, partial: Path, kept: Path, now: Callable[[], float]) -> None:
-        self._partial, self._kept, self._now = partial, kept, now
+    def __init__(self, partial: Path, kept: Path, now: Callable[[], float], count: Callable[[int], None]) -> None:
+        self._partial, self._kept, self._now, self._count = partial, kept, now, count
+        self._written = 0
         self._stamp()
 
     def write(self, data: bytes) -> None:
         with self._partial.open("ab") as file:
             file.write(data)
+        self._written += len(data)
         self._stamp()
 
     def keep(self) -> None:
         os.replace(self._partial, self._kept)
+        self._count(self._written)
 
     def give_up(self) -> None:
         self._partial.unlink(missing_ok=True)
@@ -34,12 +63,22 @@ class Claim:
 class ChunkStore:
     def __init__(self, folder: Path, *, now: Callable[[], float] = time.time,
                  remove: Callable[[Path], None] = Path.unlink,
-                 free_bytes: Callable[[], int] | None = None) -> None:
-        self._folder, self._now, self._remove = folder, now, remove
+                 free_bytes: Callable[[], int] | None = None,
+                 look_through: Callable[[Path], Iterator[KeptFile]] = every_file_kept) -> None:
+        self._folder, self._now, self._remove, self._look_through = folder, now, remove, look_through
         self._free_bytes = free_bytes or (lambda: shutil.disk_usage(folder).free)
+        self._counting = threading.Lock()
+        self._held_when_looked: int | None = None
+        self._kept_since = 0
 
     def whole(self, key: str, suffix: str) -> Path:
         return self._folder / key / f"whole{suffix}"
+
+    def keep_whole(self, key: str, suffix: str, data: bytes) -> Path:
+        whole = self.whole(key, suffix)
+        write_whole(whole, data)
+        self._count(len(data))
+        return whole
 
     def has(self, key: str, index: int) -> bool:
         return self._kept(key, index).is_file()
@@ -60,23 +99,37 @@ class ChunkStore:
             partial.touch(exist_ok=False)
         except FileExistsError:
             return None
-        return Claim(partial, kept, self._now)
+        return Claim(partial, kept, self._now, self._count)
 
     def trim(self, *, cap_bytes: int, keeping: set[str], leave_free_bytes: int = 0) -> None:
-        held = [(path.stat(), path) for path in self._folder.glob("*/*") if path.suffix not in _BEING_WRITTEN]
-        if not held:
+        if not self._may_hold_too_much(cap_bytes, leave_free_bytes):
             return
-        total = sum(stat.st_size for stat, _ in held)
-        allowed = min(cap_bytes, total + self._free_bytes() - leave_free_bytes)
-        for stat, path in sorted(held, key=lambda found: found[0].st_mtime):
-            if total <= allowed:
-                return
-            if path.parent.name not in keeping and self._removed(path):
-                total -= stat.st_size
+        with self._counting:
+            self._kept_since = 0
+        held = sorted(self._look_through(self._folder), key=lambda file: file.last_read)
+        total = sum(file.size for file in held)
+        if held:
+            allowed = min(cap_bytes, total + self._free_bytes() - leave_free_bytes)
+            for file in held:
+                if total <= allowed:
+                    break
+                if file.key not in keeping and self._removed(Path(file.path)):
+                    total -= file.size
+        self._held_when_looked = total
 
-    def _removed(self, chunk: Path) -> bool:
+    def _may_hold_too_much(self, cap_bytes: int, leave_free_bytes: int) -> bool:
+        if self._held_when_looked is None:
+            return True
+        held = self._held_when_looked + self._kept_since
+        return held > cap_bytes or (held > 0 and self._free_bytes() < leave_free_bytes)
+
+    def _count(self, kept_bytes: int) -> None:
+        with self._counting:
+            self._kept_since += kept_bytes
+
+    def _removed(self, file: Path) -> bool:
         try:
-            self._remove(chunk)
+            self._remove(file)
         except FileNotFoundError:
             return True
         except PermissionError:
