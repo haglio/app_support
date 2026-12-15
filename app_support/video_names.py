@@ -140,6 +140,23 @@ def clip_title(payload: dict) -> str:
     return " - ".join(part for part in parts if part)
 
 
+_WORD = re.compile(r"[a-z0-9]+")
+_REPEATED_CHARACTER = re.compile(r"(.)\1+")
+
+
+def words_of(text: str) -> set[str]:
+    return set(_WORD.findall(text.lower()))
+
+
+def names_the_performer(video_name: str, performer: str) -> bool:
+    words = _words_with_no_letter_doubled(performer)
+    return bool(words) and words <= _words_with_no_letter_doubled(video_name)
+
+
+def _words_with_no_letter_doubled(text: str) -> set[str]:
+    return {_REPEATED_CHARACTER.sub(r"\1", word) for word in words_of(text)}
+
+
 FULL_VIDEO_ID_FIELD = "full_video_id"
 
 
