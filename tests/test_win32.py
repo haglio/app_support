@@ -45,6 +45,7 @@ from app_support.win32 import (
     release_mutex,
     repoint_shortcuts_whose_icon_is_gone,
     seconds_since_input,
+    seconds_since_tick,
     set_app_user_model_id,
     set_shortcut_app_user_model_id,
     share_mutex,
@@ -1439,16 +1440,23 @@ def _a_session(*, last_input_tick: int, now_tick: int, answer: int = 1) -> tuple
     return user32, kernel32
 
 
+class TestSecondsSinceTick:
+    def test_it_is_the_time_since_windows_stamped_that_tick(self):
+        kernel32 = _FakeDll(GetTickCount=_FakeFunction(12_500))
+
+        assert seconds_since_tick(5_000, kernel32=lambda: kernel32) == 7.5
+
+    def test_a_tick_count_that_wrapped_since_the_stamp_still_reads_the_time_between(self):
+        kernel32 = _FakeDll(GetTickCount=_FakeFunction(2_000))
+
+        assert seconds_since_tick(2**32 - 1_000, kernel32=lambda: kernel32) == 3.0
+
+
 class TestSecondsSinceInput:
     def test_it_is_the_time_since_the_mouse_or_keyboard_was_last_touched(self):
         user32, kernel32 = _a_session(last_input_tick=5_000, now_tick=12_500)
 
         assert seconds_since_input(user32=lambda: user32, kernel32=lambda: kernel32) == 7.5
-
-    def test_a_tick_count_that_wrapped_since_the_last_input_still_reads_the_time_between(self):
-        user32, kernel32 = _a_session(last_input_tick=2**32 - 1_000, now_tick=2_000)
-
-        assert seconds_since_input(user32=lambda: user32, kernel32=lambda: kernel32) == 3.0
 
     def test_windows_is_told_how_big_the_record_it_fills_in_is(self):
         user32, kernel32 = _a_session(last_input_tick=0, now_tick=0)
