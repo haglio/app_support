@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import haglio_settings
-from app_support.file_channel import write_whole
 from app_support.pcloud.api import PCloudRefused
 from app_support.pcloud.chunks import ChunkStore
 from app_support.pcloud.fetching import CHUNK_BYTES, OPENS_A_FILE, Entry, Fetcher, NotInPCloud
@@ -70,10 +69,10 @@ class PCloudLibrary:
             return path
         entry = self._fetcher.entry(cloud)
         whole = self._store.whole(entry.key, path.suffix)
-        if not whole.is_file():
-            write_whole(whole, b"".join(self._fetcher.chunk(entry, index)
-                                        for index in entry.chunks_holding(0, entry.size, self._chunk_bytes)))
-        return whole
+        if whole.is_file():
+            return whole
+        return self._store.keep_whole(entry.key, path.suffix, b"".join(
+            self._fetcher.chunk(entry, index) for index in entry.chunks_holding(0, entry.size, self._chunk_bytes)))
 
     def prefetch(self, owner: str, wishes: Sequence[Wish]) -> None:
         with self._lock:
