@@ -32,13 +32,20 @@ def mirrored_path(
 
 
 def relative_under(path: Path, root: Path, *, ask_the_disk: bool = True) -> Path | None:
-    spellings = _SPELLINGS_CHEAPEST_FIRST_THE_DISK_LAST if ask_the_disk else _SPELLINGS_CHEAPEST_FIRST_THE_DISK_LAST[:-1]
-    for spelling in spellings:
-        try:
-            return spelling(path).relative_to(spelling(root))
-        except ValueError:
-            continue
+    for spelling in (Path, _as_the_disk_has_it) if ask_the_disk else (Path,):
+        below = below_folder(folder_text(spelling(path)), folder_text(spelling(root)))
+        if below is not None:
+            return Path(below)
     return None
+
+
+def folder_text(path: Path) -> str:
+    return os.path.abspath(path).rstrip(os.sep) + os.sep
+
+
+def below_folder(path: str, folder: str) -> str | None:
+    """Case folded: Windows treats a folder named with other capitals as the same place."""
+    return path[len(folder):-1] if path.lower().startswith(folder.lower()) else None
 
 
 def mirrored_source(
@@ -82,28 +89,12 @@ def _file_names_in(folder: Path) -> frozenset[str]:
         return frozenset()
 
 
-def _as_spelled(path: Path) -> Path:
-    return Path(os.path.abspath(path))
-
-
-def _as_folded(path: Path) -> Path:
-    """Case folded: CPython's `relative_to` compares text, though Windows treats a root with a capital as the same place."""
-    return Path(str(_as_spelled(path)).lower())
-
-
 def _as_the_disk_has_it(path: Path) -> Path:
     """Follows junctions and links; on a Windows drive pCloud is syncing that can block for minutes."""
     try:
         return Path(path).resolve()
     except OSError:
         return Path(path)
-
-
-_SPELLINGS_CHEAPEST_FIRST_THE_DISK_LAST: tuple[Callable[[Path], Path], ...] = (
-    _as_spelled,
-    _as_folded,
-    _as_the_disk_has_it,
-)
 
 
 def record_path(video: Path, records_folder: Path, *, more_roots: Sequence[Path] = ()) -> Path | None:
