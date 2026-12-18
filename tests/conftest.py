@@ -16,6 +16,7 @@ from git_bash_programs import GitBashPrograms
 from production_machine import git
 
 import app_support
+from app_support.gallery_testing import no_gallery
 from app_support.siblings import assert_imported_from_checkout
 
 _DELETE = 0x00010000
@@ -158,6 +159,11 @@ def being_replaced():
         ):
             yield
     return replacing
+
+
+@pytest.fixture(autouse=True)
+def _no_test_reads_the_librarys_gallery(monkeypatch):
+    no_gallery(monkeypatch)
 
 
 @pytest.fixture(autouse=True)

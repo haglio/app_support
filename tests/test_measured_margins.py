@@ -8,6 +8,7 @@ from app_support import measured_margins
 from app_support.black_margins import ShownPart
 from app_support.json_store import read_json
 from app_support.measured_margins import RECORD_ENV, MeasuredMargins, measured_margins_in, record_in
+from app_support.video_ids import path_key
 
 PILLARBOXED = ShownPart(1440, 1080, 240, 0)
 
@@ -29,7 +30,7 @@ def _video(tmp_path: Path, name: str = "scene.mp4", size: int = 10) -> Path:
 
 
 def _margins(tmp_path: Path, measure=None) -> MeasuredMargins:
-    return MeasuredMargins(tmp_path / "record.json", measure=measure or _Measures())
+    return MeasuredMargins(tmp_path / "record.json", measure=measure or _Measures(), key_of=path_key)
 
 
 def test_a_video_never_measured_is_not_known(tmp_path):
@@ -114,24 +115,13 @@ def test_a_test_run_that_names_a_record_of_its_own_leaves_the_librarys_record_al
     assert not (tmp_path / "library" / "app_data").exists()
 
 
-def test_each_video_measured_keeps_its_measurement_as_the_shown_part(tmp_path):
+def test_each_video_measured_keeps_its_measurement_under_its_key_and_the_files_stamp(tmp_path):
     video = _video(tmp_path)
     _margins(tmp_path).measure(video)
 
     written = json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
-    assert written[str(video)]["shown_part"] == list(PILLARBOXED)
-
-
-
-def test_an_entry_that_keeps_no_shown_part_is_measured_again(tmp_path):
-    video = _video(tmp_path)
-    _margins(tmp_path).measure(video)
-    record = tmp_path / "record.json"
-    written = json.loads(record.read_text(encoding="utf-8"))
-    del written[str(video)]["shown_part"]
-    record.write_text(json.dumps(written), encoding="utf-8")
-
-    assert _margins(tmp_path).known(video) == (False, None)
+    stat = video.stat()
+    assert written == {path_key(video): {f"{stat.st_size} {stat.st_mtime_ns}": list(PILLARBOXED)}}
 
 
 def _in(tmp_path: Path, folder: str) -> Path:
@@ -139,23 +129,41 @@ def _in(tmp_path: Path, folder: str) -> Path:
     return tmp_path / folder
 
 
-def test_a_video_moved_since_it_was_measured_is_known_at_its_new_place(tmp_path):
+def test_a_video_the_gallery_has_is_known_wherever_its_item_moves_it(tmp_path):
     video = _video(_in(tmp_path, "was"))
-    _margins(tmp_path).measure(video)
+    item_of = {video: "item-1"}
+    MeasuredMargins(tmp_path / "record.json", measure=_Measures(), key_of=item_of.get).measure(video)
     moved = video.rename(_in(tmp_path, "now") / video.name)
+    item_of = {moved: "item-1"}
 
-    assert _margins(tmp_path).known(moved) == (True, PILLARBOXED)
-    written = json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
-    assert list(written) == [str(moved)]
+    assert MeasuredMargins(tmp_path / "record.json", measure=_Measures(), key_of=item_of.get).known(moved) == (
+        True, PILLARBOXED)
 
 
-def test_a_namesake_still_at_its_own_place_is_not_taken_for_a_moved_video(tmp_path):
-    there = _video(_in(tmp_path, "one"))
-    _margins(tmp_path).measure(there)
-    other = _video(_in(tmp_path, "two"))
-    os.utime(other, ns=(there.stat().st_atime_ns, there.stat().st_mtime_ns))
+def test_each_file_of_one_item_keeps_a_measurement_of_its_own(tmp_path):
+    original, enhanced = _video(tmp_path, "one.mp4", 10), _video(tmp_path, "one_topaz.mp4", 20)
+    margins = MeasuredMargins(tmp_path / "record.json", measure=_Measures(),
+                              key_of=lambda video: "item-1")
+    margins.measure(original)
+    margins.measure(enhanced)
 
-    assert _margins(tmp_path).known(other) == (False, None)
+    assert [_margins_keyed_by_item(tmp_path).known(video) for video in (original, enhanced)] == [
+        (True, PILLARBOXED)] * 2
+
+
+def test_a_measurement_kept_the_old_way_under_the_same_key_gives_way_to_a_new_one(tmp_path):
+    video = _video(tmp_path)
+    (tmp_path / "record.json").write_text(json.dumps({path_key(video): {"stamp": [1, 2], "shown_part": None}}),
+                                          encoding="utf-8")
+    _margins(tmp_path).measure(video)
+
+    stat = video.stat()
+    assert json.loads((tmp_path / "record.json").read_text(encoding="utf-8")) == {
+        path_key(video): {f"{stat.st_size} {stat.st_mtime_ns}": list(PILLARBOXED)}}
+
+
+def _margins_keyed_by_item(tmp_path: Path) -> MeasuredMargins:
+    return MeasuredMargins(tmp_path / "record.json", measure=_Measures(), key_of=lambda video: "item-1")
 
 
 def test_the_record_is_read_once_however_many_videos_are_asked_about_until_it_is_written_again(tmp_path, monkeypatch):
