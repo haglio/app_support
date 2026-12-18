@@ -22,11 +22,13 @@ def test_an_original_no_model_made_plays_and_so_does_a_vr_one():
     assert library_plays.played(found) == found
 
 
-def test_an_original_a_model_made_waits_for_its_enhanced_version():
-    original = ITEMS / "originals" / A_MODEL_MADE / "video one.mp4"
-    enhanced = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
+def test_an_original_a_model_made_plays_until_it_has_an_enhanced_version():
+    never_enhanced = ITEMS / "originals" / A_MODEL_MADE / "video one.mp4"
+    enhanced_since = ITEMS / "originals" / A_MODEL_MADE / "video two.mp4"
+    its_enhanced_version = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
 
-    assert library_plays.played([original, enhanced]) == [enhanced]
+    assert library_plays.played([never_enhanced, enhanced_since, its_enhanced_version]) == [
+        never_enhanced, its_enhanced_version]
 
 
 def test_a_video_with_an_enhanced_version_plays_once_as_that_version():

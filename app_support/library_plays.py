@@ -17,8 +17,7 @@ def played[Found: (str, Path)](found: Iterable[Found]) -> list[Found]:
     enhanced = {_as_windows_reads(library_layout.original_of(Path(item)))
                 for item, place in filed if _is_enhanced(place)}
     return [item for item, place in filed
-            if place is None or _is_enhanced(place)
-            or (plays_as_it_was_made(place) and _as_windows_reads(Path(item)) not in enhanced)]
+            if place is None or _is_enhanced(place) or _as_windows_reads(Path(item)) not in enhanced]
 
 
 def _is_enhanced(place: library_layout.Place | None) -> bool:
