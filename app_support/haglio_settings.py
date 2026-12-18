@@ -124,8 +124,12 @@ def the_library_if_reorganized() -> Path | None:
     return Path(value("library_root")) if library_is_reorganized() else None
 
 
+def optional(key: str) -> Any:
+    return copy.deepcopy(_as_read(settings_file()).get(key))
+
+
 def trash_in_pcloud() -> Path | None:
-    trash = _as_read(settings_file()).get("trash_in_pcloud")
+    trash = optional("trash_in_pcloud")
     return Path(trash) if trash else None
 
 
