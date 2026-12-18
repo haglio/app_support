@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from pathlib import PurePath
 
 from app_support.comfy_file_refs import frame_name
@@ -28,6 +29,14 @@ PARTIAL_MARK = ".partial."
 
 def is_partial(name: str) -> bool:
     return PARTIAL_MARK in name.lower()
+
+
+def partial_path[Folder: PurePath](folder: Folder, stem: str) -> Folder:
+    return folder / f"{stem}{PARTIAL_MARK}{uuid.uuid4().hex}"
+
+
+def partial_stem(partial: PurePath) -> str:
+    return partial.name.split(PARTIAL_MARK)[0]
 
 
 def could_be_finished(name: str) -> bool:
