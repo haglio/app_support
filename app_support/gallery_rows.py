@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterable
 from pathlib import Path, PurePath
 
+from app_support import haglio_settings, siblings
 from app_support.comfy_file_refs import frame_name
 from app_support.video_ids import VIDEO_SUFFIXES
 from app_support.video_names import generation_stem
@@ -18,6 +19,7 @@ OUTSIDE, STARTING_FRAME, LEFT_OUT = "outside", "starting_frame", "left_out"
 NON_AI = "non_ai"
 MADE_ELSEWHERE = frozenset({OUTSIDE, STARTING_FRAME, LEFT_OUT, NON_AI})
 FAVORITE = "favorite"
+CONTRACT_FILE = "origenerator_gallery_contract.json"
 
 
 def source_of(row: dict) -> str:
@@ -26,6 +28,29 @@ def source_of(row: dict) -> str:
 
 def made_here(row: dict) -> bool:
     return source_of(row) not in MADE_ELSEWHERE
+
+
+def the_librarys_origenerator() -> Path:
+    return siblings.project_dir("origenerator", haglio_settings.project_roots())
+
+
+def published_by(checkout: Path | None) -> dict:
+    if checkout is None:
+        return {}
+    try:
+        published = json.loads((Path(checkout) / CONTRACT_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return published if isinstance(published, dict) else {}
+
+
+def gallery_database_in(checkout: Path | None) -> Path | None:
+    kept_at = published_by(checkout).get("database_path")
+    return Path(checkout) / kept_at if checkout is not None and isinstance(kept_at, str) else None
+
+
+def the_librarys_gallery_database() -> Path | None:
+    return gallery_database_in(the_librarys_origenerator())
 
 
 def database(db_path) -> Path:

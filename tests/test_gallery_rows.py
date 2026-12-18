@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from app_support import gallery_rows
+from app_support import gallery_rows, haglio_settings
 
 
 def _gallery_with_columns(root, column: str, values: list[tuple]):
@@ -141,3 +141,34 @@ def test_the_sources_are_the_words_the_database_stores():
     assert (gallery_rows.GENERATED, gallery_rows.OUTSIDE, gallery_rows.STARTING_FRAME,
             gallery_rows.LEFT_OUT, gallery_rows.NON_AI) == (
         "generated", "outside", "starting_frame", "left_out", "non_ai")
+
+
+def _origenerator_publishing(checkout, published):
+    checkout.mkdir(parents=True, exist_ok=True)
+    (checkout / gallery_rows.CONTRACT_FILE).write_text(json.dumps(published), encoding="utf-8")
+    return checkout
+
+
+def test_the_gallery_is_where_its_origenerator_says_it_keeps_it(tmp_path):
+    checkout = _origenerator_publishing(tmp_path / "origenerator", {"database_path": "state/gallery.db"})
+
+    assert gallery_rows.gallery_database_in(checkout) == checkout / "state" / "gallery.db"
+
+
+def test_an_origenerator_that_publishes_no_gallery_has_none(tmp_path):
+    (tmp_path / "bare").mkdir()
+    _origenerator_publishing(tmp_path / "odd", [])
+
+    assert [gallery_rows.gallery_database_in(place) for place in (None, tmp_path / "bare", tmp_path / "odd")] == [
+        None, None, None]
+
+
+def test_the_librarys_origenerator_is_the_one_in_the_haglio_projects(tmp_path, monkeypatch):
+    projects = tmp_path / "projects"
+    (projects / "origenerator").mkdir(parents=True)
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({**haglio_settings.load(), "project_roots": [str(projects)]}),
+                        encoding="utf-8")
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+
+    assert gallery_rows.the_librarys_origenerator() == projects / "origenerator"
