@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import PurePath
+
 from app_support.video_names import (
     SOUND_MARK,
     UPSCALE_SUFFIX,
+    VIDEO_SUFFIXES,
     clip_title,
     full_video_id_of,
     generation_stem,
@@ -12,6 +15,8 @@ from app_support.video_names import (
     names_the_performer,
     normalize_title,
     origin_stem,
+    partial_path,
+    partial_stem,
     stable_title,
     stem_as_made,
     stem_of_either_copy,
@@ -202,3 +207,22 @@ def test_a_performer_spelled_with_other_doubled_letters_is_the_same_performer():
 
 def test_no_video_names_a_performer_nobody_named():
     assert not names_the_performer("Alpha Study", "")
+
+
+def test_a_partial_is_named_so_nothing_that_lists_videos_takes_it_for_one():
+    folder = PurePath("unfinished")
+
+    partial = partial_path(folder, "scene one")
+
+    assert partial.parent == folder
+    assert partial.name.startswith("scene one")
+    assert is_partial(partial.name)
+    assert partial.suffix.lower() not in VIDEO_SUFFIXES
+
+
+def test_a_retry_never_writes_over_a_partial_a_dead_encode_still_holds_open():
+    assert partial_path(PurePath("unfinished"), "scene one") != partial_path(PurePath("unfinished"), "scene one")
+
+
+def test_the_stem_a_partial_was_named_for_reads_back_off_it():
+    assert partial_stem(partial_path(PurePath("unfinished"), "scene one")) == "scene one"
