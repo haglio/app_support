@@ -17,8 +17,6 @@ from app_support.video_names import (
     stem_of_either_copy,
     strip_processing_suffixes,
     strip_uniquifier,
-    title_while_playing,
-    version_group_of,
 )
 
 
@@ -115,12 +113,6 @@ class TestClipTitle:
         assert clip_title({"clip": "Alpha Study 3"}) == ""
 
 
-def test_a_videos_version_family_is_the_group_evolver_recorded_and_fun_time_reads():
-    assert version_group_of({"version": {"group": "y", "processed": True}}) == "y"
-    assert version_group_of({"clip": {"compilation": "Vol6"}}) == ""
-    assert version_group_of({"version": "y"}) == ""
-
-
 class TestStemAsMade:
     def test_is_the_file_name_without_its_folder_or_extension(self):
         assert stem_as_made("C:/library/videos/wan_loop_00042_.mp4") == "wan_loop_00042_"
@@ -184,26 +176,6 @@ class TestGenerationStem:
     def test_a_sound_mark_inside_the_name_stays(self):
         assert generation_stem("scene-audio one") == "scene-audio one"
 
-
-
-class TestWhatAVideoIsCalledWhileItPlays:
-    def test_the_recorded_name_is_what_the_video_is_called(self):
-        assert title_while_playing(
-            {"title": "Jane Doe - Alpha Study: Part Two",
-             "version": {"group": "Jane Doe - Alpha Study Part Two"}},
-            "C:/lib/Jane Doe - Alpha Study Part Two_apo8.mp4",
-        ) == "Jane Doe - Alpha Study: Part Two"
-
-    def test_a_clip_evolver_has_not_named_is_called_by_its_performer_and_source(self):
-        assert title_while_playing(
-            {"clip": {"performer": "Jane Doe", "source": "Alpha Study 3"}},
-            "C:/lib/whatever.mp4",
-        ) == "Jane Doe - Alpha Study 3"
-
-    def test_a_video_with_neither_is_called_by_its_family_then_by_its_filename(self):
-        assert title_while_playing({"version": {"group": "Sample Set"}},
-                                   "C:/lib/Sample Set (3)_apo8.mp4") == "Sample Set"
-        assert title_while_playing({}, "C:/lib/Sample Set (3).mp4") == "Sample Set (3)"
 
 
 def test_a_clips_record_names_the_full_video_it_was_cut_from_by_that_videos_id():

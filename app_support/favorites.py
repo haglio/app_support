@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
-from app_support.json_store import locked_update, read_json_or_empty
-from app_support.mirrored_tree import ListedFolders, mirrored_source, records_under
+from app_support.json_store import locked_update
 
 FAVORITE_KEY = "favorite"
 PAGE_KEY = "web_url"
@@ -13,11 +10,6 @@ PAGE_KEY = "web_url"
 
 def is_favorite(record: dict) -> bool:
     return record.get(FAVORITE_KEY) is True
-
-
-def page_of(record: dict) -> str:
-    page = record.get(PAGE_KEY)
-    return page if isinstance(page, str) else ""
 
 
 def mark(record_path: Path, favorite: bool, *, page: str = "") -> bool:
@@ -38,24 +30,3 @@ def mark(record_path: Path, favorite: bool, *, page: str = "") -> bool:
         return locked_update(record_path, marked) is not None
     except ValueError:
         return False
-
-
-@dataclass(frozen=True)
-class Favorite:
-    video: Path
-    page: str
-
-
-def favorites_under(
-    record_root: Path, *, video_roots: Sequence[Path], video_suffixes: Iterable[str]
-) -> list[Favorite]:
-    found = []
-    listed = ListedFolders()
-    for record_path in records_under(record_root):
-        record = read_json_or_empty(record_path)
-        if is_favorite(record):
-            video = mirrored_source(record_path, roots=video_roots, mirror_root=record_root,
-                                    suffixes=video_suffixes, is_file=listed)
-            if video is not None:
-                found.append(Favorite(video=video, page=page_of(record)))
-    return found

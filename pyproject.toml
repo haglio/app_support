@@ -89,13 +89,11 @@ also-on-macos = true
 # What the family's gates (app_support.gates) let stand here, each for the
 # reason beside it. An entry nothing is reported for any more fails the gate.
 [tool.haglio.dead-code]
-# Fields of records this package writes for the apps: Fun Time and Evolver read
-# a favorite's video and page, Fun Time and Line a run's length and exit, and
+# Fields of records this package writes for the apps: Fun Time and Line a run's length and exit, and
 # Fun Time's screens the monitors' whole box and main monitor; and of the place
 # a library item is filed, its item type, which each app reads to tell a video
 # from an image.
-unread-dataclass-fields = ["Favorite.page",
-                           "Place.item_type",
+unread-dataclass-fields = ["Place.item_type",
                            "RunRecord.exit_code",
                            "Screens.virtual",
                            "Screens.primary"]

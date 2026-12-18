@@ -164,24 +164,3 @@ def full_video_id_of(payload: dict) -> str | None:
     clip = payload.get("clip")
     given = clip.get(FULL_VIDEO_ID_FIELD) if isinstance(clip, dict) else None
     return given if isinstance(given, str) and given else None
-
-
-def version_group_of(payload: dict) -> str:
-    version = payload.get("version")
-    if not isinstance(version, dict):
-        return ""
-    return str(version.get("group") or "")
-
-
-
-TITLE_FIELD = "title"
-
-
-def title_while_playing(payload: dict, video) -> str:
-    evolvers_name_for_the_movie_and_its_cast = str(payload.get(TITLE_FIELD, "") or "").strip()
-    return (
-        evolvers_name_for_the_movie_and_its_cast
-        or clip_title(payload)
-        or version_group_of(payload)
-        or PurePath(video).stem
-    )
