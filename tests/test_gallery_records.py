@@ -57,7 +57,7 @@ def test_a_sites_video_carries_what_its_row_and_the_image_it_was_made_from_say()
 
     assert (record["video"], record["source_image"]) == (
         {"prompt": "a slow walk", "model": "Video Model", "resolution": "720p", "seed": "11",
-         "action": "alpha", "labels": ["alpha", "beta"], "geometry": "portrait",
+         "action": "alpha", "labels": ["alpha", "beta"], "geometry": "portrait", "orientation": "portrait",
          "type": "full_length"},
         {"positive_prompt": "a quiet shore", "seed": "22", "model": "Image Model"})
 
