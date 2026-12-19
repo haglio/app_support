@@ -16,7 +16,7 @@ from app_support.gallery_rows import (
     made_here,
 )
 from app_support.library_layout import GEOMETRIES
-from app_support.recorded_geometry import RECORDED_GEOMETRY
+from app_support.recorded_geometry import geometry_entries
 from app_support.video_action import STORED_ACTIONS_KEY
 from app_support.video_kind import classify
 from app_support.watch_weights import COUNT_FIELDS, WATCH_BLOCK, WEIGHT_KEY, weight_for
@@ -162,7 +162,7 @@ class GalleryReading:
         counts = {field: int(row.get(column) or 0) for field, column in WATCH_COLUMNS}
         shown = record["video"]
         if geometry := geometry_of(row, PurePath(where) if where else library_file_of(row)):
-            shown[RECORDED_GEOMETRY] = geometry
+            shown.update(geometry_entries(geometry))
         shown["type"] = classify(genau=genau, excerpt=False, duration_seconds=(
             seconds if seconds is not None else row.get("video_seconds")))
         record.update({FAVORITE_KEY: bool(row.get(FAVORITE)),
