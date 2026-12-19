@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+from . import site_chrome
 from .broker_state import BrokerState, publish
 from .haglio_settings import SETTINGS_ENV
 from .state_files import BROKER_STATE
@@ -24,6 +25,11 @@ def give_the_trash_a_place_in_pcloud(library: Path, monkeypatch: Any) -> Path:
     settings.write_text(json.dumps({"library_root": str(library), "trash_in_pcloud": str(trash)}), encoding="utf-8")
     monkeypatch.setenv(SETTINGS_ENV, str(settings))
     return trash
+
+
+def keep_the_sites_chrome_in(folder: Path, monkeypatch: Any) -> Path:
+    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: folder)
+    return site_chrome.profile()
 
 
 def link_the_vr_videos_to_pcloud(library: Path) -> None:
