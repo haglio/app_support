@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from app_support import site_chrome
+from app_support.testing import keep_the_sites_chrome_in
 
 
 def test_the_profile_is_kept_with_what_every_app_shares(monkeypatch, tmp_path: Path):
@@ -56,3 +57,8 @@ def test_the_claim_file_sits_beside_the_profile(monkeypatch, tmp_path: Path):
 
     with site_chrome.Claim().taken(), pytest.raises(site_chrome.InUse):
         site_chrome.Claim(tmp_path / "site_chrome.claim").take()
+
+
+def test_a_test_keeps_the_sites_chrome_in_a_folder_of_its_own(monkeypatch, tmp_path):
+    assert keep_the_sites_chrome_in(tmp_path, monkeypatch) == tmp_path / "site_chrome"
+    assert site_chrome.profile() == tmp_path / "site_chrome"
