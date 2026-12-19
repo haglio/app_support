@@ -12,7 +12,7 @@ relative_files = true
 
 [report]
 precision = 2
-fail_under = 93.0
+fail_under = 93.5
 exclude_also =
     if TYPE_CHECKING:
     if __name__ == "__main__":
