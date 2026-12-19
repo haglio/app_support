@@ -240,10 +240,14 @@ class TestSignInExpired(unittest.TestCase):
 
 
 
-def test_topaz_is_found_where_its_installer_puts_it_when_the_haglio_settings_name_no_other_place(tmp_path, monkeypatch):
+def _haglio_settings_saying(tmp_path, monkeypatch, **topaz_places):
     settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"library_root": str(tmp_path)}), encoding="utf-8")
+    settings.write_text(json.dumps({"library_root": str(tmp_path), **topaz_places}), encoding="utf-8")
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+
+
+def test_topaz_is_found_where_its_installer_puts_it_when_the_haglio_settings_name_no_other_place(tmp_path, monkeypatch):
+    _haglio_settings_saying(tmp_path, monkeypatch)
 
     assert (topaz.ffmpeg(), topaz.model_folder()) == (
         r"C:\Program Files\Topaz Labs LLC\Topaz Video\ffmpeg.exe",
@@ -251,13 +255,32 @@ def test_topaz_is_found_where_its_installer_puts_it_when_the_haglio_settings_nam
 
 
 def test_the_haglio_settings_say_once_for_every_app_where_topaz_and_its_models_are(tmp_path, monkeypatch):
-    settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"library_root": str(tmp_path),
-                                    "topaz_ffmpeg": str(tmp_path / "topaz" / "ffmpeg.exe"),
-                                    "topaz_models": str(tmp_path / "topaz models")}), encoding="utf-8")
-    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
+    _haglio_settings_saying(tmp_path, monkeypatch, topaz_ffmpeg=str(tmp_path / "topaz" / "ffmpeg.exe"),
+                            topaz_models=str(tmp_path / "topaz models"))
 
     assert (topaz.ffmpeg(), topaz.model_folder()) == (str(tmp_path / "topaz" / "ffmpeg.exe"), tmp_path / "topaz models")
+
+
+def test_an_empty_topaz_place_in_the_haglio_settings_counts_as_unset(tmp_path, monkeypatch):
+    _haglio_settings_saying(tmp_path, monkeypatch, topaz_ffmpeg="", topaz_models="")
+
+    assert (topaz.ffmpeg(), topaz.model_folder()) == (
+        r"C:\Program Files\Topaz Labs LLC\Topaz Video\ffmpeg.exe",
+        Path(r"C:\ProgramData\Topaz Labs LLC\Topaz Video\models"))
+
+
+def test_topaz_s_models_can_move_without_its_ffmpeg(tmp_path, monkeypatch):
+    _haglio_settings_saying(tmp_path, monkeypatch, topaz_models=str(tmp_path / "topaz models"))
+
+    assert (topaz.ffmpeg(), topaz.model_folder()) == (
+        r"C:\Program Files\Topaz Labs LLC\Topaz Video\ffmpeg.exe", tmp_path / "topaz models")
+
+
+def test_topaz_s_ffmpeg_can_move_without_its_models(tmp_path, monkeypatch):
+    _haglio_settings_saying(tmp_path, monkeypatch, topaz_ffmpeg=str(tmp_path / "topaz" / "ffmpeg.exe"))
+
+    assert (topaz.ffmpeg(), topaz.model_folder()) == (
+        str(tmp_path / "topaz" / "ffmpeg.exe"), Path(r"C:\ProgramData\Topaz Labs LLC\Topaz Video\models"))
 
 
 def test_a_video_genaumacher_cut_is_grown_to_the_long_edge_and_keeps_every_frame():
