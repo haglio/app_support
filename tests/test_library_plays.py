@@ -15,6 +15,10 @@ def test_the_folders_played_are_the_enhanced_and_the_originals_of_one_item_type(
         ITEMS / "enhanced/videos", ITEMS / "originals/videos")
 
 
+def test_vr_plays_from_the_originals_as_they_were_made():
+    assert library_plays.vr_as_it_was_made(Path("L:/library"), "videos") == ITEMS / "originals/videos/VR"
+
+
 def test_an_original_no_model_made_plays_and_so_does_a_vr_one():
     found = [ITEMS / "originals" / NO_MODEL_MADE / "video one.mp4",
              ITEMS / "originals" / IN_VR / "video two.mp4"]

@@ -12,6 +12,11 @@ def folders_played(library: Path, item_type: str) -> tuple[Path, Path]:
     return (items / library_layout.ENHANCED / item_type, items / library_layout.ORIGINALS / item_type)
 
 
+def vr_as_it_was_made(library: Path, item_type: str) -> Path:
+    _enhanced, as_made = folders_played(library, item_type)
+    return as_made / library_layout.VR
+
+
 def played[Found: (str, Path)](found: Iterable[Found]) -> list[Found]:
     return [item for item in playable(found) if _played_before_origenerator_enhanced(Path(item))]
 
