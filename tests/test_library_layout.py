@@ -229,3 +229,11 @@ def test_a_cut_of_a_video_a_model_made_or_of_no_video_filed_in_the_library_waits
 
     assert {library_layout.place_of_a_cut(video, vr=False, kept_among="flicks").subcategory
             for video in (made_by_a_model, None)} == {library_layout.CUT_FROM_NO_SORTED_VIDEO}
+
+
+def test_a_videos_enhanced_copy_is_filed_among_the_enhanced_items_under_its_name_and_the_enhanced_mark():
+    folder = "videos/2D/portrait/AI/origenerator/a_workflow"
+
+    assert library_layout.enhanced_copy_of(LIBRARY / "items/originals" / folder / "video one.webm") == \
+        LIBRARY / "items/enhanced" / folder / "video one_topaz.mp4"
+    assert library_layout.enhanced_copy_of(Path("elsewhere/video one.mp4")) is None

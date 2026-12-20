@@ -53,6 +53,9 @@ class Prober:
     def stream_entries(self, video: Path, entries: str) -> str:
         return self.ffprobe(["-select_streams", "v:0", "-show_entries", entries, str(video)])
 
+    def has_sound(self, video: Path) -> bool:
+        return bool(self.ffprobe(["-select_streams", "a", "-show_entries", "stream=codec_type", str(video)]))
+
     def format_entries(self, video: Path, entries: str) -> str:
         return self.ffprobe(["-show_entries", entries, str(video)])
 

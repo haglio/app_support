@@ -6,7 +6,7 @@ from itertools import product
 from pathlib import Path, PurePath
 
 from app_support import funscript, haglio_settings, mirrored_tree
-from app_support.video_names import VIDEO_SUFFIXES, strip_processing_suffixes
+from app_support.video_names import UPSCALE_SUFFIX, VIDEO_SUFFIXES, strip_processing_suffixes
 
 ITEMS = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
 METADATA, FUNSCRIPTS, AUDIO = "metadata", "funscripts", "audio"
@@ -73,6 +73,11 @@ def place_filed_at(file: PurePath) -> Place | None:
 
 def filed_again(item: Path, **layers: str) -> Path | None:
     return _filed(item, **layers)
+
+
+def enhanced_copy_of(original: Path) -> Path | None:
+    filed = _filed(original, stage=ENHANCED)
+    return None if filed is None else filed.with_name(f"{Path(original).stem}{UPSCALE_SUFFIX}.mp4")
 
 
 def sent_copy_of(original: Path) -> Path | None:
