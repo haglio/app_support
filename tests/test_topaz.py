@@ -45,7 +45,7 @@ class TestCommand(unittest.TestCase):
         assert "-an" not in cmd
         assert "aac" in cmd
 
-    def test_all_settings_keep_the_soundtrack(self):
+    def test_all_settings_keep_the_sound(self):
         for settings in topaz.ALL_SETTINGS:
             with self.subTest(settings=settings.name):
                 runnable = _turned_to_an_example_video(settings, LANDSCAPE)
@@ -117,18 +117,18 @@ class TestTheGenauFlickSettings(unittest.TestCase):
 
 
 SHIPPED = {
-    ("ai_upscale", "v001"): "ba105a7372baef8f",
-    ("ai_upscale_t2v", "v001"): "433ce5942b2b7849",
-    ("non_ai_upscale", "v001"): "7abba8acb076bb73",
-    ("ai_upscale", "v002"): "81093271ab54e32e",
-    ("ai_upscale_t2v", "v002"): "aebaf14fdcf41a06",
-    ("ai_upscale_origenerator", "v001"): "f1d39dc7491ac14e",
-    ("genau_flick_upscale", "v001"): "ff8c789ffcecd93f",
-    ("non_ai_upscale", "v002"): "0996e319311592b1",
-    ("genau_flick_upscale", "v002"): "83e0faa82400af17",
-    ("ai_upscale", "v003"): "2ba00ce39103c758",
-    ("ai_upscale_t2v", "v003"): "31d03d930f896150",
-    ("ai_upscale_origenerator", "v002"): "2aed72a1361f826c",
+    ("ai_upscale", "v001"): "331b7820c79ffd05",
+    ("ai_upscale_t2v", "v001"): "1bc077192329ded7",
+    ("non_ai_upscale", "v001"): "ef8252d3a2229fff",
+    ("ai_upscale", "v002"): "d129575ee873c148",
+    ("ai_upscale_t2v", "v002"): "791a3e537d4e15fb",
+    ("ai_upscale_origenerator", "v001"): "c1715044e0abb6ba",
+    ("genau_flick_upscale", "v001"): "3e7499d8722570a4",
+    ("non_ai_upscale", "v002"): "1b7f13c699951daf",
+    ("genau_flick_upscale", "v002"): "ffe915cda40ecb5f",
+    ("ai_upscale", "v003"): "cec5173c60a78ab8",
+    ("ai_upscale_t2v", "v003"): "7c27f224ae1f89e0",
+    ("ai_upscale_origenerator", "v002"): "2778ec55aaa4af9c",
 }
 
 
@@ -137,7 +137,7 @@ _PLACEHOLDER_FILES = (Path("in"), Path("out"))
 
 def _argv_without_the_computers_paths(settings: topaz.Settings, geometry: str) -> list[str]:
     _path_to_topaz, *settings_argv = topaz.command(*_PLACEHOLDER_FILES, _turned_to_an_example_video(settings, geometry))
-    return settings_argv
+    return [argument for argument in settings_argv if not argument.startswith("videoai=")]
 
 
 def _fingerprint(settings: topaz.Settings) -> str:
@@ -181,6 +181,19 @@ class TestWhatAFilesNoteSaysMadeIt(unittest.TestCase):
 
         assert written_then != note
         assert topaz.settings_noted(written_then) is topaz.AI_UPSCALE_T2V, "files written under an earlier wording of the note must still name their settings"
+
+    def test_a_note_keeping_whatever_the_clause_once_called_the_sound_names_todays_settings(self):
+        for settings in topaz.ALL_SETTINGS:
+            note = settings.videoai_tag
+            if ", keeping the " not in note:
+                continue
+            with self.subTest(settings=settings.name):
+                clause_start = note.index(", keeping the ") + len(", keeping the ")
+                clause_end = note.index(" (") if " (" in note[clause_start:] else len(note)
+                written_then = note[:clause_start] + "madeupword" + note[clause_end:]
+
+                assert written_then != note
+                assert topaz.settings_noted(written_then) is settings
 
     def test_a_note_none_of_these_settings_wrote_names_none(self):
         for written_by, note in (("Topaz, on an export made by hand", "Processed using apo-8 replacing duplicate frames. "
