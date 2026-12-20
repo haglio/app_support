@@ -22,7 +22,7 @@
       "status": "ruled",
       "ruled": "2026-12-13, his words, reversing his 2026-12-05 choice of orientation, itself reversing his 2026-10-30 choice of shape",
       "retired": ["orientation", "shape"],
-      "keep": ["\"shape\"", "\"orientation\"", "pytest_plugin"]
+      "keep": ["\"shape\"", "pytest_plugin"]
     },
     {
       "id": "image",
