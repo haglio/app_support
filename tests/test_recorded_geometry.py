@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from app_support.recorded_geometry import RECORDED_GEOMETRY, geometry_entries, geometry_recorded_in
+from app_support.recorded_geometry import (
+    RECORDED_GEOMETRY,
+    geometry_entries,
+    geometry_recorded_in,
+    said_with_the_word_geometry,
+)
 
 
 @pytest.mark.parametrize("key", ["geometry", "orientation"])
@@ -20,5 +25,23 @@ def test_a_record_naming_no_geometry_has_none(record):
     assert geometry_recorded_in(record) == ""
 
 
-def test_a_geometry_is_written_under_the_old_word_too_for_a_warm_gun_older_than_2026_12_15():
-    assert geometry_entries("portrait") == {"geometry": "portrait", "orientation": "portrait"}
+def test_a_geometry_is_written_under_the_word_geometry_alone():
+    assert geometry_entries("portrait") == {"geometry": "portrait"}
+
+
+def test_a_record_saved_under_the_old_word_is_said_with_the_word_geometry():
+    record = {"video": {"orientation": "portrait", "type": "excerpt"}, "watch": {"skips": 1}}
+
+    assert said_with_the_word_geometry(record) == {
+        "video": {"geometry": "portrait", "type": "excerpt"}, "watch": {"skips": 1}}
+
+
+def test_a_record_saying_both_words_keeps_its_geometry_and_loses_the_old_word():
+    record = {"video": {"orientation": "portrait", "geometry": "landscape"}}
+
+    assert said_with_the_word_geometry(record) == {"video": {"geometry": "landscape"}}
+
+
+@pytest.mark.parametrize("record", [{}, {"video": None}, {"video": {"geometry": "portrait"}}])
+def test_a_record_without_the_old_word_is_left_as_it_is(record):
+    assert said_with_the_word_geometry(record) == record
