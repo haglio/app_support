@@ -36,7 +36,7 @@ AI_UPSCALE = Settings(
         "tvai_up=model=gcg-5:scale=4:device=0:vram=1:instances=1"
     ),
     videoai_tag=("Processed using apo-8 for 60 fps interpolation and gcg-5 for 4x upscale, "
-                 "keeping the soundtrack"),
+                 "keeping the sound"),
     keep_audio=True,
 )
 AI_UPSCALE_T2V = Settings(
@@ -48,7 +48,7 @@ AI_UPSCALE_T2V = Settings(
         "halo=0:blur=0.67:compression=0:estimate=20:device=0:vram=1:instances=1"
     ),
     videoai_tag=("Processed using apo-8 for 60 fps interpolation and prob-4 for 4x upscale, "
-                 "keeping the soundtrack (t2v provider)"),
+                 "keeping the sound (t2v provider)"),
     keep_audio=True,
 )
 # What the non-AI videos upscaled by hand in Topaz's own window carry in their videoai tags. Where the AI
@@ -79,7 +79,7 @@ AI_UPSCALE_ORIGENERATOR = Settings(
         "tvai_fi=model=apo-8:slowmo=1:fps=60:rdt=0.01:download=0:device=0:vram=1:instances=1"
     ),
     videoai_tag=("Processed using rxl-1 for 4x upscale of the generated frames and apo-8 "
-                 "for 60 fps interpolation, keeping the soundtrack"),
+                 "for 60 fps interpolation, keeping the sound"),
     keep_audio=True,
 )
 
@@ -113,6 +113,7 @@ RETIRED_SETTINGS = (
 )
 
 _REWORDED_CLOSING_PARENTHETICAL = re.compile(r"\s*\([^()]*\)\s*$")
+_REWORDED_KEEPING_CLAUSE = re.compile(r", keeping .*$")
 
 # Topaz's ffmpeg prints these at its verbose log level only, once the sign-in the Topaz Video app saved for it has
 # run out; the last says renewing it failed and Topaz will watermark everything it makes.
@@ -124,10 +125,14 @@ _EXPIRED_SIGN_IN_MESSAGES = (
 _SIGN_IN_CHECK_TIMEOUT_SECONDS = 90
 
 
+def _as_worded_in_any_era(note: str) -> str:
+    return _REWORDED_KEEPING_CLAUSE.sub(", keeping", _REWORDED_CLOSING_PARENTHETICAL.sub("", note))
+
+
 def settings_noted(note: str) -> Settings | None:
-    said = _REWORDED_CLOSING_PARENTHETICAL.sub("", note)
+    said = _as_worded_in_any_era(note)
     return next((settings for settings in (*ALL_SETTINGS, *RETIRED_SETTINGS)
-                 if _REWORDED_CLOSING_PARENTHETICAL.sub("", settings.videoai_tag) == said), None)
+                 if _as_worded_in_any_era(settings.videoai_tag) == said), None)
 
 
 def framed(settings: Settings, geometry: str, video_fps: Fraction | None = None,
