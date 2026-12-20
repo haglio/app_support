@@ -13,6 +13,15 @@ def folders_played(library: Path, item_type: str) -> tuple[Path, Path]:
 
 
 def played[Found: (str, Path)](found: Iterable[Found]) -> list[Found]:
+    return [item for item in playable(found) if _played_before_origenerator_enhanced(Path(item))]
+
+
+def _played_before_origenerator_enhanced(item: Path) -> bool:
+    place = library_layout.place_filed_at(item)
+    return place is None or _is_enhanced(place) or plays_as_it_was_made(place)
+
+
+def playable[Found: (str, Path)](found: Iterable[Found]) -> list[Found]:
     filed = [(item, library_layout.place_filed_at(Path(item))) for item in found]
     enhanced = {_as_windows_reads(library_layout.original_of(Path(item)))
                 for item, place in filed if _is_enhanced(place)}
