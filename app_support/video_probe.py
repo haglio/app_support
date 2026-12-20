@@ -46,8 +46,8 @@ class Prober:
                 raise NoAnswer(command[-1]) from exc
             return b""
 
-    def ffprobe(self, arguments: Sequence[str]) -> str:
-        said = self.run(["ffprobe", "-v", "error", "-of", "csv=p=0", *arguments])
+    def ffprobe(self, arguments: Sequence[str], *, printed_as: str = "csv=p=0") -> str:
+        said = self.run(["ffprobe", "-v", "error", "-of", printed_as, *arguments])
         return said.decode("utf-8", errors="replace").strip()
 
     def stream_entries(self, video: Path, entries: str) -> str:
@@ -55,6 +55,10 @@ class Prober:
 
     def format_entries(self, video: Path, entries: str) -> str:
         return self.ffprobe(["-show_entries", entries, str(video)])
+
+    def format_tag(self, video: Path, tag: str) -> str:
+        return self.ffprobe(["-show_entries", f"format_tags={tag}", str(video)],
+                            printed_as="default=noprint_wrappers=1:nokey=1")
 
     def geometry(self, video: Path) -> Geometry | None:
         fields = self.stream_entries(video, _GEOMETRY_ENTRIES).split(",")
@@ -84,5 +88,6 @@ run_behind_him = BEHIND_HIM.run
 ffprobe = BEHIND_HIM.ffprobe
 stream_entries = BEHIND_HIM.stream_entries
 format_entries = BEHIND_HIM.format_entries
+format_tag = BEHIND_HIM.format_tag
 geometry = BEHIND_HIM.geometry
 duration_seconds = BEHIND_HIM.duration_seconds

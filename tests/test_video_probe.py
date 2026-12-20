@@ -94,6 +94,15 @@ def test_a_format_entry_is_read_from_the_whole_file_not_one_stream(answering):
     assert "-select_streams" not in _commands(ffprobe)[0]
 
 
+def test_a_tag_holding_a_comma_is_read_as_written_never_wrapped_in_csv_quotation_marks(answering):
+    ffprobe = answering({"format_tags=videoai": "Made with a, keeping b"})
+
+    assert video_probe.format_tag(Path("x.mp4"), "videoai") == "Made with a, keeping b"
+    command = _commands(ffprobe)[0]
+    assert command[command.index("-of") + 1] == "default=noprint_wrappers=1:nokey=1"
+    assert command.count("-of") == 1
+
+
 def test_a_stream_entry_is_read_from_the_first_video_stream(answering):
     ffprobe = answering({"stream=r_frame_rate": "30000/1001"})
 
