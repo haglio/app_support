@@ -19,7 +19,7 @@ def test_an_original_no_model_made_plays_and_so_does_a_vr_one():
     found = [ITEMS / "originals" / NO_MODEL_MADE / "video one.mp4",
              ITEMS / "originals" / IN_VR / "video two.mp4"]
 
-    assert library_plays.played(found) == found
+    assert library_plays.playable(found) == found
 
 
 def test_an_original_a_model_made_plays_until_it_has_an_enhanced_version():
@@ -27,7 +27,7 @@ def test_an_original_a_model_made_plays_until_it_has_an_enhanced_version():
     enhanced_since = ITEMS / "originals" / A_MODEL_MADE / "video two.mp4"
     its_enhanced_version = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
 
-    assert library_plays.played([never_enhanced, enhanced_since, its_enhanced_version]) == [
+    assert library_plays.playable([never_enhanced, enhanced_since, its_enhanced_version]) == [
         never_enhanced, its_enhanced_version]
 
 
@@ -36,21 +36,29 @@ def test_a_video_with_an_enhanced_version_plays_once_as_that_version():
     enhanced = ITEMS / "enhanced" / NO_MODEL_MADE / "video one_prob4.mp4"
     another = ITEMS / "originals" / NO_MODEL_MADE / "video three.mp4"
 
-    assert library_plays.played([original, enhanced, another]) == [enhanced, another]
+    assert library_plays.playable([original, enhanced, another]) == [enhanced, another]
 
 
 def test_what_is_played_is_handed_back_spelled_as_it_was_found():
     found = [str(ITEMS / "originals" / NO_MODEL_MADE / "video one.mp4")]
 
-    assert library_plays.played(found) == found
+    assert library_plays.playable(found) == found
 
 
 def test_a_video_kept_outside_the_reorganized_library_plays():
     found = [Path("L:/library/videos/videos/2D/AI/portrait/a_site/video one.mp4")]
 
-    assert library_plays.played(found) == found
+    assert library_plays.playable(found) == found
 
 
 def test_only_a_2d_video_a_model_made_does_not_play_as_it_was_made():
     assert [library_plays.plays_as_it_was_made(library_layout.place_filed_at(ITEMS / "originals" / place / "one.mp4"))
             for place in (NO_MODEL_MADE, IN_VR, A_MODEL_MADE)] == [True, True, False]
+
+
+def test_until_the_apps_ask_for_what_is_playable_an_original_a_model_made_waits_for_its_enhanced_version():
+    original = ITEMS / "originals" / A_MODEL_MADE / "video one.mp4"
+    enhanced = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
+    as_made = ITEMS / "originals" / NO_MODEL_MADE / "video three.mp4"
+
+    assert library_plays.played([original, enhanced, as_made]) == [enhanced, as_made]
