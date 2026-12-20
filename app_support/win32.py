@@ -618,6 +618,31 @@ def _ticks(filetime: wintypes.FILETIME) -> int:
     return filetime.dwHighDateTime << 32 | filetime.dwLowDateTime
 
 
+_THREAD_QUERY_LIMITED_INFORMATION = 0x0800
+
+
+def busy_seconds_of_thread(native_id: int, *, kernel32=_kernel32) -> float | None:
+    dll = kernel32()
+    open_thread = _declare(dll, "OpenThread", ctypes.c_void_p, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    times_of = _declare(dll, "GetThreadTimes", wintypes.BOOL, ctypes.c_void_p,
+                        *[ctypes.POINTER(wintypes.FILETIME)] * 4)
+    close = _close_handle(dll)
+    handle = open_thread(_THREAD_QUERY_LIMITED_INFORMATION, False, native_id)
+    if not handle:
+        return None
+    try:
+        return _busy_seconds_from(times_of, handle)
+    finally:
+        close(handle)
+
+
+def _busy_seconds_from(times_of, handle) -> float | None:
+    created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
+    if not times_of(handle, *map(ctypes.byref, (created, ended, kernel, user))):
+        return None
+    return (_ticks(kernel) + _ticks(user)) / _TICKS_A_SECOND
+
+
 _ACCOUNTING = 1
 _PROCESS_ID_LIST = 3
 _EXTENDED_LIMITS = 9
@@ -776,9 +801,7 @@ def busy_seconds_of_the_job_this_process_runs_in(*, kernel32=_kernel32) -> float
     this_process = _declare(dll, "GetCurrentProcess", ctypes.c_void_p)
     times_of = _declare(dll, "GetProcessTimes", wintypes.BOOL, ctypes.c_void_p,
                         *[ctypes.POINTER(wintypes.FILETIME)] * 4)
-    created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
-    times_of(this_process(), *map(ctypes.byref, (created, ended, kernel, user)))
-    return (_ticks(kernel) + _ticks(user)) / _TICKS_A_SECOND
+    return _busy_seconds_from(times_of, this_process()) or 0.0
 
 
 _MB_OK = 0x0

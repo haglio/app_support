@@ -6,6 +6,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import threading
 import uuid
 from collections.abc import Callable
 from functools import partial
@@ -31,6 +32,7 @@ from app_support.win32 import (
     _vtbl_call,
     a_job_ending_with_this_process,
     busy_seconds_of_the_job_this_process_runs_in,
+    busy_seconds_of_thread,
     claimed_app_user_model_id,
     describe_taskbar_app,
     described_taskbar_app,
@@ -1601,3 +1603,27 @@ class TestStackJustAbove:
 
     def test_nothing_is_moved_onto_a_window_that_is_gone(self, stacking, three_windows):
         assert stacking.stack_just_above(three_windows[0], 0x7FFFFFF0) is False
+
+
+class TestTheBusySecondsOfAThread:
+    def test_a_thread_that_works_has_its_busy_seconds_rise(self):
+        done = threading.Event()
+
+        def spin() -> None:
+            while not done.is_set():
+                sum(range(1000))
+
+        busy = threading.Thread(target=spin, daemon=True)
+        busy.start()
+        before = busy_seconds_of_thread(busy.native_id)
+        while busy_seconds_of_thread(busy.native_id) <= before:
+            pass
+        done.set()
+        busy.join()
+
+    def test_a_thread_that_has_ended_has_none(self):
+        gone = threading.Thread(target=lambda: None)
+        gone.start()
+        gone.join()
+
+        assert busy_seconds_of_thread(gone.native_id) is None
