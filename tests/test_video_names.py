@@ -205,6 +205,12 @@ def test_a_performer_spelled_with_other_doubled_letters_is_the_same_performer():
     assert names_the_performer("Anna Dooe - Alpha Study", "Ana Doe")
 
 
+def test_a_video_named_for_one_of_several_performers_names_the_performer():
+    assert names_the_performer("Ada Roe - Alpha Study 3", "Nora Quill, Ada Roe")
+    assert not names_the_performer("Nora Roe - Alpha Study 3", "Nora Quill, Ada Roe")
+    assert not names_the_performer("Alpha Study 3", "Nora Quill, ")
+
+
 def test_no_video_names_a_performer_nobody_named():
     assert not names_the_performer("Alpha Study", "")
 

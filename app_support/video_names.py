@@ -158,8 +158,9 @@ def words_of(text: str) -> set[str]:
 
 
 def names_the_performer(video_name: str, performer: str) -> bool:
-    words = _words_with_no_letter_doubled(performer)
-    return bool(words) and words <= _words_with_no_letter_doubled(video_name)
+    words_of_the_name = _words_with_no_letter_doubled(video_name)
+    each_performer = map(_words_with_no_letter_doubled, performer.split(","))
+    return any(words and words <= words_of_the_name for words in each_performer)
 
 
 def _words_with_no_letter_doubled(text: str) -> set[str]:
