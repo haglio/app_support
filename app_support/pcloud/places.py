@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from app_support.mirrored_tree import below_folder, folder_text, relative_under
@@ -21,10 +21,31 @@ def where_its_links_lead(folder: Path, *, stop_at: Sequence[Path]) -> Path:
     if on_one_of(folder, stop_at):
         return folder
     for place in reversed((folder, *folder.parents)):
-        if os.path.isjunction(place) or os.path.islink(place):
+        if _is_a_link(place):
             target = Path(os.readlink(place).removeprefix(LONG_PATH_PREFIX))
             return where_its_links_lead(target / folder.relative_to(place), stop_at=stop_at)
     return folder
+
+
+def folders_linked_inside(folder: Path) -> list[Path]:
+    linked: list[Path] = []
+    for parent, folders, _files in os.walk(folder):
+        links = {name for name in folders if _is_a_link(Path(parent, name))}
+        linked += [Path(parent, name) for name in sorted(links)]
+        folders[:] = sorted(set(folders) - links)
+    return linked
+
+
+def on_the_pcloud_drive(folder: Path, drives: Sequence[Path], *,
+                        leads_to: Callable[..., Path] = where_its_links_lead) -> list[Path]:
+    def leads_there(place: Path) -> bool:
+        return on_one_of(leads_to(place, stop_at=drives), drives)
+
+    return [folder] if leads_there(folder) else [link for link in folders_linked_inside(folder) if leads_there(link)]
+
+
+def _is_a_link(place: Path) -> bool:
+    return os.path.isjunction(place) or os.path.islink(place)
 
 
 def library_in_pcloud(root: Path, *, pcloud_drives: Sequence[Path] | None = None) -> str:

@@ -6,6 +6,7 @@ import pytest
 
 from app_support.pcloud import running
 from app_support.pcloud.running import Pcloud, bring_up_pcloud, look_in_a_child
+from app_support.testing import link_the_vr_videos_to_pcloud
 
 
 class FakePcloud:
@@ -132,6 +133,23 @@ def test_folders_off_the_pcloud_drive_are_never_looked_at():
     assert bring_up_pcloud([Path("C:/elsewhere")], app=FakePcloud(), look=look,
                            on_starting=lambda: None, log=print,
                            canceled=lambda: False, drives=[Path("P:/")], leads_to=lambda folder, stop_at: folder)
+
+
+def test_a_folder_linked_into_the_drive_from_inside_a_library_folder_is_looked_at_as_well(tmp_path):
+    link_the_vr_videos_to_pcloud(tmp_path)
+    library_videos = tmp_path / "items/originals/videos"
+    pcloud = FakePcloud(running=True)
+    looked_at: list[list[Path]] = []
+
+    def look(folders, budget_s):
+        looked_at.append(list(folders))
+        return None if len(looked_at) == 1 else True
+
+    assert bring_up_pcloud([library_videos], app=pcloud, look=look, on_starting=lambda: None, log=print,
+                           canceled=lambda: False, drives=[tmp_path / "pcloud"], sleep=lambda s: None)
+
+    assert looked_at[0] == [library_videos / "VR"]
+    assert pcloud.what_happened == ["restart"]
 
 
 def test_a_look_in_a_child_says_whether_every_folder_is_there(tmp_path):
