@@ -130,14 +130,14 @@ def test_without_trees_named_the_ids_are_looked_up_in_the_library_the_haglio_set
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"library_root": str(tmp_path / "library")}), encoding="utf-8")
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
-    scene = tmp_path / "library" / "videos" / "videos" / "2D" / "scene one.mp4"
+    scene = tmp_path / "library" / "items" / "originals" / "videos" / "2D" / "scene one.mp4"
     scene.parent.mkdir(parents=True)
     scene.write_bytes(b"")
 
     record = record_of(scene)
     given = id_of(record)
 
-    assert record == tmp_path / "library" / "videos" / "metadata" / "2D" / "scene one.json"
+    assert record == tmp_path / "library" / "metadata" / "originals" / "videos" / "2D" / "scene one.json"
     assert videos_by_id() == {given: scene}
     assert record_of(tmp_path / "elsewhere" / "scene one.mp4") is None
 
@@ -177,12 +177,12 @@ def test_the_whole_map_lists_each_video_folder_once_rather_than_asking_after_eac
     assert asked == []
 
 
-def test_once_the_settings_say_the_library_is_reorganized_a_videos_record_is_looked_up_in_its_metadata_tree(
+def test_a_videos_record_is_looked_up_in_the_librarys_metadata_tree(
     tmp_path, monkeypatch,
 ):
     library = tmp_path / "library"
     settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"library_root": str(library), "library_reorganized": True}), encoding="utf-8")
+    settings.write_text(json.dumps({"library_root": str(library)}), encoding="utf-8")
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
     filed = Path("originals/videos/2D/portrait/non_AI/full/other")
 
@@ -194,7 +194,7 @@ def test_a_library_video_played_where_the_pcloud_drive_shows_it_has_the_record_i
 ):
     library = tmp_path / "library"
     settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"library_root": str(library), "library_reorganized": True}), encoding="utf-8")
+    settings.write_text(json.dumps({"library_root": str(library)}), encoding="utf-8")
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
     drive = tmp_path / "pcloud drive"
     monkeypatch.setattr(places, "where_pcloud_drive_shows_pcloud", lambda: (drive,))
