@@ -2,21 +2,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app_support.library_layout import AI, FLAT, NON_AI, VR
+
 
 def flat_flicks_in(flicks_folder: Path) -> Path:
-    return flicks_folder / "2D"
+    return flicks_folder / FLAT
 
 
 def ai_flicks_in(flicks_folder: Path) -> Path:
-    return flat_flicks_in(flicks_folder) / "AI"
+    return flat_flicks_in(flicks_folder) / AI
 
 
 def non_ai_flicks_in(flicks_folder: Path) -> Path:
-    return flat_flicks_in(flicks_folder) / "non_AI"
+    return flat_flicks_in(flicks_folder) / NON_AI
 
 
 def vr_flicks_in(flicks_folder: Path) -> Path:
-    return flicks_folder / "VR"
+    return flicks_folder / VR
 
 
 def trash_folder_in(genau: Path) -> Path:

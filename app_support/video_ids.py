@@ -16,8 +16,12 @@ REFERENCE_ID_KEY = "video_id"
 REFERENCE_PATH_KEY = "video_path"
 
 
+def _library_filing() -> library_layout.Filing:
+    return library_layout.Filing(Path(haglio_settings.value("library_root")))
+
+
 def _library_records() -> Path:
-    return library_layout.Filing(Path(haglio_settings.value("library_root"))).records
+    return _library_filing().records
 
 
 def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:
@@ -29,7 +33,7 @@ def record_of(video: Path) -> Path | None:
     pcloud = places.CloudPlaces(places.folders_kept_in_pcloud(Path(haglio_settings.value("library_root"))))
     in_pcloud = pcloud.cloud_path_of(video)
     in_the_library = None if in_pcloud is None else pcloud.local_path_of(in_pcloud)
-    return mirrored_tree.record_path(in_the_library or video, _library_records())
+    return _library_filing().record_of(in_the_library or video)
 
 
 def recorded_id(record: dict) -> str | None:
