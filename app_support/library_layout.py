@@ -5,7 +5,7 @@ from dataclasses import asdict, astuple, dataclass, fields, replace
 from itertools import product
 from pathlib import Path, PurePath
 
-from app_support import funscript, haglio_settings, mirrored_tree
+from app_support import haglio_settings, mirrored_tree
 from app_support.video_names import UPSCALE_SUFFIX, VIDEO_SUFFIXES, strip_processing_suffixes
 
 ITEMS = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
@@ -158,35 +158,32 @@ def everywhere_filed(in_the_library: Path) -> tuple[Path, ...]:
     return in_the_library, in_pcloud / in_the_library.relative_to(library)
 
 
+class TheOldLayoutIsGone(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class Filing:
     library: Path
-    reorganized: bool
+    reorganized: bool = True
 
-    @property
-    def _trees_of_today(self) -> Path:
-        return Path(self.library) / mirrored_tree.LIBRARY_DIR_NAME
+    def __post_init__(self) -> None:
+        if not self.reorganized:
+            raise TheOldLayoutIsGone(self.library)
 
     @property
     def items(self) -> Path:
-        return Path(self.library) / ITEMS if self.reorganized else self._trees_of_today / mirrored_tree.LIBRARY_DIR_NAME
-
-    @property
-    def reorganized_items(self) -> Path | None:
-        return self.items if self.reorganized else None
+        return Path(self.library) / ITEMS
 
     @property
     def records(self) -> Path:
-        return Path(self.library) / METADATA if self.reorganized else self._trees_of_today / METADATA
+        return Path(self.library) / METADATA
 
     def record_of(self, item: Path) -> Path | None:
         return mirrored_tree.record_path(item, self.records)
 
     def script_of(self, video: Path) -> Path | None:
-        if self.reorganized:
-            return funscript_of(video)
-        return funscript.script_of(video, library=self.items,
-                                   scripts_tree=funscript.scripts_tree_in(self._trees_of_today))
+        return funscript_of(video)
 
 
 def every_folder(*, subcategories: Mapping[str, Iterable[str]], projections: Iterable[str],

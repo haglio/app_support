@@ -3,9 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
-from collections.abc import Mapping
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any
 
 from app_support import siblings
@@ -21,13 +19,6 @@ EXAMPLE: dict[str, Any] = {
     "genau_flick_words": {"one": "flick", "many": "flicks"},
     "genau_source": "example-loop-clips",
     RADIO_VIDEOS: "videos/example-folder/ambient-clips",
-    "genau_dir": "C:/path/to/library-root/videos/videos/genau",
-    "kino_dir": "C:/path/to/library-root/videos/videos/kino",
-    "genau_audio_dir": "C:/path/to/library-root/videos/audio/genau",
-    "origenerator_images_dir": "C:/path/to/library-root/images/origenerator",
-    "origenerator_videos_dir": "C:/path/to/library-root/videos/videos/origenerator",
-    "origenerator_scripts_dir": "C:/path/to/library-root/videos/scripts/origenerator",
-    "origenerator_audio_dir": "C:/path/to/library-root/videos/audio/origenerator",
     "warm_gun_journal_dir": "C:/path/to/library-root/app_data/warm_gun",
     "funscript_corpus_dir": "C:/path/to/library-root/app_data/funestra/funscript_corpus",
     "microphone": "Example microphone",
@@ -98,30 +89,6 @@ def _looked_up(settings: Any, keys: tuple[str, ...], path: Path) -> Any:
 
 def value(*keys: str) -> Any:
     return _looked_up(_as_read(settings_file()), keys, settings_file())
-
-
-_REORGANIZED = "library_reorganized"
-
-
-def library_is_reorganized() -> bool:
-    return bool(_as_read(settings_file()).get(_REORGANIZED))
-
-
-class TheExampleIsNeverWritten(Exception):
-    pass
-
-
-def say_the_library_is_reorganized(folders_the_move_took_elsewhere: Mapping[str, str] = MappingProxyType({})) -> None:
-    if _reads_the_example():
-        raise TheExampleIsNeverWritten
-    from app_support.json_store import locked_update  # noqa: PLC0415
-
-    locked_update(settings_file(),
-                  lambda settings: {**settings, **folders_the_move_took_elsewhere, _REORGANIZED: True})
-
-
-def the_library_if_reorganized() -> Path | None:
-    return Path(value("library_root")) if library_is_reorganized() else None
 
 
 def optional(key: str) -> Any:
