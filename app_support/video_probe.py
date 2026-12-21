@@ -87,7 +87,6 @@ class Prober:
 BEHIND_HIM = Prober(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 WHILE_HE_WAITS = Prober(subprocess.NORMAL_PRIORITY_CLASS)
 
-run_behind_him = BEHIND_HIM.run
 ffprobe = BEHIND_HIM.ffprobe
 stream_entries = BEHIND_HIM.stream_entries
 format_entries = BEHIND_HIM.format_entries

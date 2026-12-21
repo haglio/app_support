@@ -173,3 +173,12 @@ class TestShownPartOf:
 
         assert shown_part_of(Path("scene.mp4")) is None
 
+
+    def test_a_video_that_gives_no_answer_is_said_so_to_a_prober_that_asks(self, running):
+        def stalled(command, *, timeout, **_kwargs):
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        running(stalled)
+
+        with pytest.raises(video_probe.NoAnswer):
+            shown_part_of(Path("stalled.mp4"), prober=video_probe.BEHIND_HIM.saying_no_answer())
