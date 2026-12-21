@@ -73,20 +73,21 @@ def _even_for_ffmpegs_crop(left: int, upper: int, right: int, lower: int,
     return left, upper, shown_width - shown_width % 2, shown_height - shown_height % 2
 
 
-def shown_part_of(video: Path) -> ShownPart | None:
-    geometry, seconds = video_probe.geometry(video), video_probe.duration_seconds(video)
+def shown_part_of(video: Path, *, prober: video_probe.Prober = video_probe.BEHIND_HIM) -> ShownPart | None:
+    geometry, seconds = prober.geometry(video), prober.duration_seconds(video)
     if geometry is None or seconds is None or geometry.rotation % 360:
         return None
-    return shown_part_inside([_measure(video, seconds * point, geometry.width, geometry.height) for point in PROBE_POINTS],
+    return shown_part_inside([_measure(prober, video, seconds * point, geometry.width, geometry.height)
+                              for point in PROBE_POINTS],
                           geometry.width, geometry.height)
 
 
-def _measure(video: Path, at: float, width: int, height: int) -> Corners | None:
+def _measure(prober: video_probe.Prober, video: Path, at: float, width: int, height: int) -> Corners | None:
     each_frame_as_its_rows_then_its_columns = (
         f"fps={FRAMES_MEASURED_PER_SECOND},format=gray,split[a][b];"
         f"[a]scale=1:{height}:flags=area,transpose=1[rows];"
         f"[b]scale={width}:1:flags=area[columns];[rows][columns]hstack")
-    said = video_probe.run_behind_him([
+    said = prober.run([
         "ffmpeg", "-nostats", "-v", "error", "-ss", f"{at:.3f}", "-t", str(PROBE_SECONDS), "-i", str(video),
         "-an", "-filter_complex", each_frame_as_its_rows_then_its_columns, "-f", "rawvideo", "-pix_fmt", "gray", "-"])
     line = height + width
