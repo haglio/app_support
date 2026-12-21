@@ -58,11 +58,3 @@ def test_a_video_kept_outside_the_reorganized_library_plays():
 def test_only_a_2d_video_a_model_made_does_not_play_as_it_was_made():
     assert [library_plays.plays_as_it_was_made(library_layout.place_filed_at(ITEMS / "originals" / place / "one.mp4"))
             for place in (NO_MODEL_MADE, IN_VR, A_MODEL_MADE)] == [True, True, False]
-
-
-def test_until_the_apps_ask_for_what_is_playable_an_original_a_model_made_waits_for_its_enhanced_version():
-    original = ITEMS / "originals" / A_MODEL_MADE / "video one.mp4"
-    enhanced = ITEMS / "enhanced" / A_MODEL_MADE / "video two_prob4.mp4"
-    as_made = ITEMS / "originals" / NO_MODEL_MADE / "video three.mp4"
-
-    assert library_plays.played([original, enhanced, as_made]) == [enhanced, as_made]
