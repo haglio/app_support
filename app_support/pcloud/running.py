@@ -10,7 +10,7 @@ from typing import Protocol
 
 from app_support import processes
 from app_support.pcloud.places import (
-    on_one_of,
+    on_the_pcloud_drive,
     where_its_links_lead,
     where_pcloud_drive_shows_pcloud,
 )
@@ -86,7 +86,7 @@ def bring_up_pcloud(
         sleep: Callable[[float], None] = time.sleep) -> bool:
     app = Pcloud() if app is None else app
     drives = where_pcloud_drive_shows_pcloud() if drives is None else drives
-    on_the_drive = [folder for folder in folders if on_one_of(leads_to(folder, stop_at=drives), drives)]
+    on_the_drive = [place for folder in folders for place in on_the_pcloud_drive(folder, drives, leads_to=leads_to)]
     if not on_the_drive or not app.installed():
         return True
     the_drive = drives[:1]

@@ -3,7 +3,14 @@ from __future__ import annotations
 import os
 from pathlib import Path, PureWindowsPath
 
-from app_support.pcloud.places import CloudPlaces, library_in_pcloud, where_its_links_lead
+from app_support.pcloud.places import (
+    CloudPlaces,
+    folders_linked_inside,
+    library_in_pcloud,
+    on_the_pcloud_drive,
+    where_its_links_lead,
+)
+from app_support.testing import link_the_vr_videos_to_pcloud
 
 
 def test_a_file_in_a_folder_kept_in_pcloud_has_that_folders_cloud_path_and_its_own_below_it(tmp_path: Path):
@@ -66,3 +73,32 @@ def test_a_link_into_the_pcloud_drive_is_followed_without_looking_inside_the_dri
 
     assert where_its_links_lead(link / "flat", stop_at=[Path("P:/")]) == Path("P:/library/videos/flat")
     assert not [place for place in looked_at if place.drive == "P:"]
+
+
+def test_the_folders_linked_from_inside_a_folder_are_named_however_deep_and_never_walked_into(tmp_path, monkeypatch):
+    link_the_vr_videos_to_pcloud(tmp_path)
+    (tmp_path / "pcloud/VR/flat").mkdir()
+    (tmp_path / "items/originals/videos/2D").mkdir()
+    listed: list[Path] = []
+    scandir = os.scandir
+    monkeypatch.setattr(os, "scandir", lambda place: listed.append(Path(place)) or scandir(place))
+
+    linked = folders_linked_inside(tmp_path / "items")
+
+    assert linked == [tmp_path / "items/originals/videos/VR"]
+    assert listed == [tmp_path / place for place in (
+        "items", "items/originals", "items/originals/videos", "items/originals/videos/2D")]
+
+
+def test_a_folder_that_leads_to_the_drive_itself_is_the_one_on_it_and_is_never_listed(tmp_path, monkeypatch):
+    link_the_vr_videos_to_pcloud(tmp_path)
+    vr = tmp_path / "items/originals/videos/VR"
+    monkeypatch.delattr(os, "scandir")
+
+    assert on_the_pcloud_drive(vr, [tmp_path / "pcloud"]) == [vr]
+
+
+def test_a_folder_linked_to_somewhere_off_the_drive_is_not_on_it(tmp_path):
+    link_the_vr_videos_to_pcloud(tmp_path)
+
+    assert on_the_pcloud_drive(tmp_path / "items", [tmp_path / "another drive"]) == []
