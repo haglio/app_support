@@ -4,7 +4,7 @@ from pathlib import PurePath
 
 from app_support import library_layout
 
-AI_FOLDER = ("2D", "AI")
+AI_FOLDER = (library_layout.FLAT, library_layout.AI)
 
 
 def is_ai_video(path: PurePath) -> bool:

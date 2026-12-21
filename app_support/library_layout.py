@@ -180,7 +180,7 @@ class Filing:
         return Path(self.library) / METADATA
 
     def record_of(self, item: Path) -> Path | None:
-        return mirrored_tree.record_path(item, self.records)
+        return kept_for(item)[0] or mirrored_tree.record_path(item, self.records)
 
     def script_of(self, video: Path) -> Path | None:
         return funscript_of(video)
