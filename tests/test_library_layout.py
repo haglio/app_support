@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import fields, replace
 from pathlib import Path
 
+import pytest
+
 from app_support import library_layout
 from app_support.library_layout import Filing, Place
 
@@ -147,27 +149,19 @@ def test_a_flick_and_its_enhanced_version_share_one_sound_file_which_follows_the
     ]
 
 
-def test_until_the_library_is_reorganized_a_videos_funscript_and_record_mirror_the_videos_tree():
-    filing = Filing(LIBRARY, reorganized=False)
-    video = LIBRARY / "videos/videos/2D/non_AI/a_source/video one.mp4"
-
-    assert (filing.script_of(video), filing.record_of(video)) == (
-        LIBRARY / "videos/scripts/scripts/2D/non_AI/a_source/video one.funscript",
-        LIBRARY / "videos/metadata/2D/non_AI/a_source/video one.json")
+def test_a_filing_of_the_old_layout_is_refused():
+    with pytest.raises(library_layout.TheOldLayoutIsGone):
+        Filing(LIBRARY, reorganized=False)
 
 
-def test_once_the_library_is_reorganized_a_videos_funscript_and_record_are_in_the_trees_beside_the_items():
-    filing = Filing(LIBRARY, reorganized=True)
+def test_a_videos_funscript_and_record_are_in_the_trees_beside_the_items():
+    filing = Filing(LIBRARY)
     filed = "videos/2D/portrait/non_AI/full/other"
     video = LIBRARY / "items/enhanced" / filed / "video one_topaz.mp4"
 
     assert (filing.script_of(video), filing.record_of(video)) == (
         LIBRARY / "funscripts/non_trash" / filed / "video one.funscript",
         LIBRARY / "metadata/enhanced" / filed / "video one_topaz.json")
-
-
-def test_the_tree_the_items_themselves_are_in_is_the_videos_tree_until_the_library_is_reorganized():
-    assert [Filing(LIBRARY, reorganized=reorganized).items for reorganized in (False, True)] ==         [LIBRARY / "videos/videos", LIBRARY / "items"]
 
 
 def test_an_item_filed_again_keeps_its_name_and_every_layer_it_is_not_given_anew():
@@ -200,10 +194,6 @@ def test_the_copy_sent_for_enhancing_waits_at_the_item_s_own_place_in_the_inbox(
 
     assert library_layout.sent_copy_of(original) ==         LIBRARY / "items/inbox/videos/2D/unspecified_geometry/AI/origenerator/example_workflow/video one.mp4"
     assert library_layout.sent_copy_of(LIBRARY / "elsewhere/video one.mp4") is None
-
-
-def test_the_items_tree_of_a_reorganized_library_is_none_until_the_library_is_reorganized():
-    assert [Filing(LIBRARY, reorganized=reorganized).reorganized_items for reorganized in (False, True)] ==         [None, LIBRARY / "items"]
 
 
 def test_each_category_has_a_name_the_apps_file_and_find_by():

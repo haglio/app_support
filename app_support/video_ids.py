@@ -17,7 +17,7 @@ REFERENCE_PATH_KEY = "video_path"
 
 
 def _library_records() -> Path:
-    return library_layout.Filing(Path(haglio_settings.value("library_root")), reorganized=True).records
+    return library_layout.Filing(Path(haglio_settings.value("library_root"))).records
 
 
 def _library_trees() -> tuple[tuple[Path, Sequence[Path]], ...]:
