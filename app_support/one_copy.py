@@ -74,6 +74,9 @@ class OneCopy:
     def the_holder_has_ended(self) -> bool:
         return self._a_holder_that_ended() is not None
 
+    def held_by_a_running_copy(self, *, is_held: Callable[[str], bool] = win32.is_mutex_held) -> bool:
+        return is_held(self._mutex) and not self.the_holder_has_ended()
+
     def _claim_after_one_that_ended(self) -> int | None:
         holder = self._a_holder_that_ended()
         if holder is None:

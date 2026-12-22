@@ -151,6 +151,18 @@ def test_the_holder_has_ended_once_its_process_is_gone_or_its_pid_is_another_pro
     assert has_ended(_process(7, started=555))
 
 
+def test_a_name_is_held_by_a_running_copy_only_while_windows_holds_it_for_one_that_still_runs(board):
+    _copy(board, FakeMachine(_process(7, started=100), me=7), FakeMutexes()).claim()
+
+    def running_copy(*running, held=True) -> bool:
+        copy = _copy(board, FakeMachine(*running, me=8), FakeMutexes(held=True))
+        return copy.held_by_a_running_copy(is_held=lambda name: held)
+
+    assert running_copy(_process(7, started=100))
+    assert not running_copy()
+    assert not running_copy(_process(7, started=100), held=False)
+
+
 def test_a_holder_nobody_wrote_down_is_not_known_to_have_ended(board):
     assert not _copy(board, FakeMachine(me=8), FakeMutexes(held=True)).the_holder_has_ended()
 
