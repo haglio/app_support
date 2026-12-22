@@ -28,24 +28,13 @@ def _give_way_to_what_he_is_using() -> None:
     win32.put_this_process_at(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 
 
-def spared_for_test_runs(every: int) -> int:
-    kept = max(1, every.bit_count() // 4)
-    return every >> (every.bit_length() - kept) << (every.bit_length() - kept)
-
-
-def processors_for_test_runs(*, is_worn: Callable[[], bool] = headset_worn.is_worn,
-                             processors: Callable[[], win32.Processors] = win32.processors_of_this_process) -> int:
-    every = processors().every
-    return spared_for_test_runs(every) if is_worn() else every
-
-
 def _make_room_for_the_headset_while_it_is_worn() -> ListeningBell:
     run = win32.JobObject(win32.THIS_PROCESS, processes_may_break_away=True)
     one_at_a_time = threading.Lock()
 
     def make_or_give_back() -> None:
         with one_at_a_time:
-            run.keep_to_processors(processors_for_test_runs())
+            run.keep_to_processors(headset_worn.processors_for_test_runs())
 
     listening = headset_worn.whenever_it_changes(make_or_give_back)
     make_or_give_back()

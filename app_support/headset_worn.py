@@ -22,3 +22,14 @@ def whenever_it_changes(then: Callable[[], None]) -> ListeningBell:
 
 def worn_mark(**his) -> HisMark:
     return HisMark(HEADSET_WORN, PUT_ON_OR_TAKEN_OFF, listeners=TEST_RUNS_LISTENING_AT_ONCE, **his)
+
+
+def spared_for_test_runs(every: int) -> int:
+    kept = max(1, every.bit_count() // 4)
+    return every >> (every.bit_length() - kept) << (every.bit_length() - kept)
+
+
+def processors_for_test_runs(*, is_worn: Callable[[], bool] = is_worn,
+                             processors: Callable[[], win32.Processors] = win32.processors_of_this_process) -> int:
+    every = processors().every
+    return spared_for_test_runs(every) if is_worn() else every
