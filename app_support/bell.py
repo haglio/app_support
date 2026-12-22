@@ -41,13 +41,13 @@ def bell_name(path: str | Path, listener: int = 0) -> str:
     return name if listener == 0 else f"{name}_{listener}"
 
 
-def ring(path: str | Path) -> bool:
+def ring(path: str | Path, *, listeners: int = LISTENERS_PER_PATH) -> bool:
     for bell in list(_LISTENING_HERE.get(bell_name(path), ())):
         bell.ring_here()
     if not WIN32_AVAILABLE:
         return False
     heard = False
-    for listener in range(LISTENERS_PER_PATH):
+    for listener in range(listeners):
         heard |= _ring_one(bell_name(path, listener))
     return heard
 
@@ -72,8 +72,8 @@ class Bell(Protocol):
     def close(self) -> None: ...
 
 
-def _a_bell_of_its_own(path: str | Path):
-    for listener in range(LISTENERS_PER_PATH):
+def _a_bell_of_its_own(path: str | Path, listeners: int):
+    for listener in range(listeners):
         name = bell_name(path, listener)
         if len(name) > _LONGEST_NAME:
             return None
@@ -91,13 +91,14 @@ _LISTENING_HERE: dict[str, weakref.WeakSet[ListeningBell]] = {}
 
 
 class ListeningBell:
-    def __init__(self, path: str | Path, *, on_ring: Callable[[], None] | None = None) -> None:
+    def __init__(self, path: str | Path, *, on_ring: Callable[[], None] | None = None,
+                 listeners: int = LISTENERS_PER_PATH) -> None:
         self._rung = threading.Event()
         self._name = bell_name(path)
         _LISTENING_HERE.setdefault(self._name, weakref.WeakSet()).add(self)
         self._on_ring = on_ring
         self._closing = False
-        self._handle = _a_bell_of_its_own(path) if WIN32_AVAILABLE else None
+        self._handle = _a_bell_of_its_own(path, listeners) if WIN32_AVAILABLE else None
         self._listener: threading.Thread | None = None
         if self._handle:
             self._listener = threading.Thread(target=self._listen, daemon=True,

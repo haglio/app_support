@@ -13,7 +13,7 @@ LIVE_SESSION = "Local\\Haglio.LiveSession"
 BEGAN = Path("Haglio.LiveSession.began")
 
 
-def _this_process_desktop() -> str | None:
+def this_process_desktop() -> str | None:
     return processes.desktop_of(os.getpid())
 
 
@@ -42,7 +42,7 @@ def when_one_begins(then: Callable[[], None], *,
 
 
 @contextmanager
-def holding_a_live_session(*, desktop: Callable[[], str | None] = _this_process_desktop,
+def holding_a_live_session(*, desktop: Callable[[], str | None] = this_process_desktop,
                            checkout: Callable[[], Path | None] = _checkout_of_this_program,
                            share: Callable[[str], int | None] = win32.share_mutex,
                            release: Callable[[int], None] = win32.release_mutex) -> Iterator[None]:
