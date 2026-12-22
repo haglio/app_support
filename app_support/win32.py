@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Sequence
 from ctypes import wintypes
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import NamedTuple
 
 from app_support import copyable_alert
 from app_support.win32_loader import win_functype
@@ -575,19 +576,37 @@ def is_mutex_held(name: str, *, kernel32=_kernel32) -> bool:
     return True
 
 
-_THIS_PROCESS = -1
+THIS_PROCESS = -1
 
 
 def put_this_process_at(priority_class: int, *, kernel32=_kernel32) -> int | None:
     dll = kernel32()
     get = _declare(dll, "GetPriorityClass", wintypes.DWORD, ctypes.c_void_p)
     put = _declare(dll, "SetPriorityClass", wintypes.BOOL, ctypes.c_void_p, wintypes.DWORD)
-    found = get(_THIS_PROCESS)
-    return found if put(_THIS_PROCESS, priority_class) else None
+    found = get(THIS_PROCESS)
+    return found if put(THIS_PROCESS, priority_class) else None
 
 
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _STILL_ACTIVE = 259
+
+
+class Processors(NamedTuple):
+    mine: int
+    every: int
+
+    @property
+    def share(self) -> float:
+        return self.mine.bit_count() / self.every.bit_count()
+
+
+def processors_of_this_process(*, kernel32=_kernel32) -> Processors:
+    read = _declare(kernel32(), "GetProcessAffinityMask", wintypes.BOOL, ctypes.c_void_p,
+                    ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(ctypes.c_size_t))
+    mine, every = ctypes.c_size_t(), ctypes.c_size_t()
+    if not read(THIS_PROCESS, ctypes.byref(mine), ctypes.byref(every)):
+        raise OSError(f"GetProcessAffinityMask failed: Win32 error {_last_error()}")
+    return Processors(mine.value, every.value)
 
 
 def process_started(pid: int, *, kernel32=_kernel32) -> int | None:
@@ -649,6 +668,7 @@ _EXTENDED_LIMITS = 9
 _KILL_ON_JOB_CLOSE = 0x00002000
 _BREAKAWAY_OK = 0x00000800
 _PRIORITY_CLASS = 0x00000020
+_AFFINITY = 0x00000010
 _MAXIMUM_WAIT_OBJECTS = 64
 _ENDED_WITHIN_MS = 10_000
 _TICKS_A_SECOND = 10_000_000
@@ -695,8 +715,8 @@ class JobObject:
                  kernel32=_kernel32) -> None:
         dll = kernel32()
         create = _declare(dll, "CreateJobObjectW", ctypes.c_void_p, ctypes.c_void_p, wintypes.LPCWSTR)
-        self._limit = limit = _declare(dll, "SetInformationJobObject", wintypes.BOOL, ctypes.c_void_p,
-                                       ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+        self._limit = _declare(dll, "SetInformationJobObject", wintypes.BOOL, ctypes.c_void_p,
+                               ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
         self._assign = _declare(dll, "AssignProcessToJobObject", wintypes.BOOL, ctypes.c_void_p, ctypes.c_void_p)
         self._terminate = _declare(dll, "TerminateJobObject", wintypes.BOOL, ctypes.c_void_p, wintypes.UINT)
         self._query = _declare(dll, "QueryInformationJobObject", wintypes.BOOL, ctypes.c_void_p, ctypes.c_int,
@@ -712,9 +732,8 @@ class JobObject:
             raise self._refused("CreateJobObjectW")
         self._limits = limits = _limits(processes_end_with_it, processes_may_break_away, priority_class)
         try:
-            if limits.basic.flags and not limit(self._handle, _EXTENDED_LIMITS, ctypes.byref(limits),
-                                                ctypes.sizeof(limits)):
-                raise self._refused("SetInformationJobObject")
+            if limits.basic.flags:
+                self._hold_to_its_limits()
             if process is not None:
                 self.hold(process)
         except OSError:
@@ -727,6 +746,14 @@ class JobObject:
 
     def let_its_processes_outlive_it(self) -> None:
         self._limits.basic.flags &= ~_KILL_ON_JOB_CLOSE
+        self._hold_to_its_limits()
+
+    def keep_to_processors(self, mask: int) -> None:
+        self._limits.basic.flags |= _AFFINITY
+        self._limits.basic.affinity = mask
+        self._hold_to_its_limits()
+
+    def _hold_to_its_limits(self) -> None:
         if not self._limit(self._handle, _EXTENDED_LIMITS, ctypes.byref(self._limits), ctypes.sizeof(self._limits)):
             raise self._refused("SetInformationJobObject")
 

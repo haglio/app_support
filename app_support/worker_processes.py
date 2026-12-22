@@ -15,8 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from app_support import win32
-from app_support.computer_load import memory_status, read_computer_seconds
+from app_support import headset_worn, win32
+from app_support.bell import ListeningBell
+from app_support.computer_load import ComputerSeconds, memory_status, read_computer_seconds
 from app_support.exit_codes import exit_code_said
 
 TESTS_DEALT_AT_A_TIME_WHEN_STOPPING_AT_A_FAILURE = 2
@@ -27,13 +28,39 @@ def _give_way_to_what_he_is_using() -> None:
     win32.put_this_process_at(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 
 
+def spared_for_test_runs(every: int) -> int:
+    kept = max(1, every.bit_count() // 4)
+    return every >> (every.bit_length() - kept) << (every.bit_length() - kept)
+
+
+class RoomForTheHeadset:
+    def __init__(self, keep_to: Callable[[int], None], *, every: int,
+                 is_worn: Callable[[], bool] = headset_worn.is_worn) -> None:
+        self._keep_to, self._every, self._is_worn = keep_to, every, is_worn
+        self._one_at_a_time = threading.Lock()
+
+    def make_or_give_back(self) -> None:
+        with self._one_at_a_time:
+            self._keep_to(spared_for_test_runs(self._every) if self._is_worn() else self._every)
+
+
+def _make_room_for_the_headset_while_it_is_worn() -> ListeningBell:
+    run = win32.JobObject(win32.THIS_PROCESS, processes_may_break_away=True)
+    room = RoomForTheHeadset(run.keep_to_processors, every=win32.processors_of_this_process().every)
+    listening = headset_worn.whenever_it_changes(room.make_or_give_back)
+    room.make_or_give_back()
+    return listening
+
+
 class _IdleShare:
-    def __init__(self) -> None:
-        self._last = read_computer_seconds()
+    def __init__(self, *, read: Callable[[], ComputerSeconds] = read_computer_seconds,
+                 processors: Callable[[], win32.Processors] = win32.processors_of_this_process) -> None:
+        self._read, self._processors = read, processors
+        self._last = read()
 
     def __call__(self) -> float:
-        then, self._last = self._last, read_computer_seconds()
-        return 1.0 - self._last.busy_share_since(then)
+        then, self._last = self._last, self._read()
+        return (1.0 - self._last.busy_share_since(then)) * self._processors().share
 
 
 class StarvedClock(threading.Thread):
@@ -90,6 +117,7 @@ _SYNCHRONIZE = 0x100000
 _COMMIT_WATCH = pytest.StashKey["CommitWatch"]()
 _PID_FOLDER = pytest.StashKey[Path]()
 _WORKERS = pytest.StashKey[dict]()
+_HEADSET_NEWS = pytest.StashKey[ListeningBell]()
 _PID_FOLDER_INPUT = "app_support_worker_pid_folder"
 _SECONDS_A_WORKER_IS_GIVEN_TO_END = 30
 
@@ -193,6 +221,9 @@ def pytest_unconfigure(config) -> None:
     watch = config.stash.get(_COMMIT_WATCH, None)
     if watch is not None:
         watch.stop()
+    listening = config.stash.get(_HEADSET_NEWS, None)
+    if listening is not None:
+        listening.close()
     folder = config.stash.get(_PID_FOLDER, None)
     if folder is not None:
         shutil.rmtree(folder, ignore_errors=True)
@@ -207,6 +238,8 @@ def pytest_configure(config) -> None:
             _pid_file(Path(config.workerinput[_PID_FOLDER_INPUT]), config.workerinput["workerid"]).write_text(
                 str(os.getpid()), encoding="utf-8")
         return
+    if hasattr(ctypes, "WinDLL"):
+        config.stash[_HEADSET_NEWS] = _make_room_for_the_headset_while_it_is_worn()
     os.environ.setdefault("OPENBLAS_NUM_THREADS", BLAS_THREADS_A_WORKER_RUNS)
     if sys.platform == "win32" and getattr(config.option, "numprocesses", None):
         config.stash[_COMMIT_WATCH] = watch = CommitWatch()

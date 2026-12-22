@@ -206,3 +206,16 @@ def test_a_closed_listener_calls_nothing_more(tmp_path):
     ring(tmp_path / "first")
 
     assert not heard.times.acquire(blocking=False)
+
+
+def test_a_path_more_programs_listen_to_than_usual_rings_every_one_of_them(tmp_path):
+    path = tmp_path / "news"
+    bells = [ListeningBell(path, listeners=LISTENERS_PER_PATH + 1) for _ in range(LISTENERS_PER_PATH + 1)]
+    try:
+        ring(path, listeners=LISTENERS_PER_PATH + 1)
+
+        assert [bell.wait(None) for bell in bells] == [True] * (LISTENERS_PER_PATH + 1)
+        assert all(bell.hears for bell in bells)
+    finally:
+        for bell in bells:
+            bell.close()

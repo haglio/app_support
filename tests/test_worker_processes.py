@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import time
+import uuid
 from argparse import Namespace
 from pathlib import Path
 
 from consumer_runs import run_pytest_in
 
-from app_support import worker_processes
+from app_support import win32, worker_processes
+from app_support.computer_load import ComputerSeconds
 
 _SAYS_IT_RUNS_BELOW_NORMAL = """\
 import ctypes
@@ -182,7 +184,7 @@ def test_a_run_in_one_process_starts_where_ctypes_has_no_windows_half_as_the_app
 def test_a_run_in_one_process_has_nothing_dealt():
     config = _controller(maxfail=1)
 
-    worker_processes.pytest_configure(config)
+    worker_processes.deal_tests_as_chosen(config.option)
 
     assert not hasattr(config.option, "maxschedchunk")
 
@@ -258,3 +260,105 @@ def test_a_worker_commits_no_blas_buffers_for_threads_it_never_runs(tmp_path, mo
     done = run_pytest_in(_repo(tmp_path, _READS_ITS_BLAS_THREADS), "-n", "1", "-x")
 
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+_A_MARK_OF_THE_TESTS_OWN = """\
+from pathlib import Path
+
+from app_support import headset_worn
+
+headset_worn.HEADSET_WORN = {mark!r}
+headset_worn.PUT_ON_OR_TAKEN_OFF = Path({mark!r} + ".changed")
+"""
+_FOLLOWS_THE_HEADSET = """\
+import os
+import subprocess
+import sys
+
+from app_support import headset_worn, win32
+from app_support.threading_utils import wait_until
+
+EVERY = win32.processors_of_this_process().every
+SAYS_ITS_PROCESSORS = '''\\
+from app_support import win32
+for _ in iter(input, "end"):
+    print(win32.processors_of_this_process().mine, flush=True)
+'''
+
+
+def _processors_of(started):
+    started.stdin.write("ask\\n")
+    started.stdin.flush()
+    return int(started.stdout.readline())
+
+
+def test_the_run_and_what_it_started_make_room_only_while_the_headset_is_worn():
+    started = subprocess.Popen([sys._base_executable, "-c", SAYS_ITS_PROCESSORS], text=True,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        with headset_worn.HeadsetWornMark(desktop=lambda: "WinSta0\\\\Default") as mark:
+            mark.say(True)
+            wait_until(lambda: win32.processors_of_this_process().mine != EVERY and _processors_of(started) != EVERY)
+            mark.say(False)
+            wait_until(lambda: win32.processors_of_this_process().mine == EVERY and _processors_of(started) == EVERY)
+    finally:
+        started.communicate("end\\n")
+"""
+
+
+def _repo_with_a_mark_of_its_own(tmp_path: Path, test: str) -> Path:
+    mark = f"Local\\app-support-test-{uuid.uuid4().hex}"
+    (tmp_path / "a_mark_of_its_own.py").write_text(_A_MARK_OF_THE_TESTS_OWN.format(mark=mark), encoding="utf-8")
+    _repo(tmp_path, test)
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\npythonpath = "."\n'
+        'addopts = "-p no:cacheprovider -p a_mark_of_its_own -p app_support.repo_checks"\n', encoding="utf-8")
+    return tmp_path
+
+
+def test_a_run_side_by_side_makes_room_for_the_headset_only_while_it_is_worn(tmp_path):
+    done = run_pytest_in(_repo_with_a_mark_of_its_own(tmp_path, _FOLLOWS_THE_HEADSET), "-n", "1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+_STARTS_A_PROGRAM_OUT_OF_ITS_JOB = """\
+import subprocess
+import sys
+
+
+def test_a_program_started_to_outlive_the_run_still_starts():
+    flags = subprocess.CREATE_BREAKAWAY_FROM_JOB | subprocess.CREATE_NO_WINDOW
+    assert subprocess.Popen([sys._base_executable, "-c", "pass"], creationflags=flags).wait() == 0
+"""
+
+
+def test_a_run_may_still_start_a_program_that_is_to_outlive_it(tmp_path):
+    done = run_pytest_in(_repo_with_a_mark_of_its_own(tmp_path, _STARTS_A_PROGRAM_OUT_OF_ITS_JOB))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_run_started_while_the_headset_is_worn_makes_room_from_the_start():
+    kept_to = []
+    room = worker_processes.RoomForTheHeadset(kept_to.append, every=0xFFFF, is_worn=lambda: True)
+
+    room.make_or_give_back()
+
+    assert kept_to == [0xF000]
+
+
+def test_a_run_leaves_the_headset_all_but_the_last_quarter_of_the_processors_and_never_none_for_itself():
+    assert [worker_processes.spared_for_test_runs(every) for every in (0xFFFF, 0xFF, 0b11, 0b1)] \
+        == [0xF000, 0xC0, 0b10, 0b1]
+
+
+def test_a_test_kept_to_a_quarter_of_the_processors_is_given_a_quarter_of_the_idle_computer():
+    readings = iter([ComputerSeconds(busy=0.0, all=0.0), ComputerSeconds(busy=2.0, all=10.0)])
+
+    idle_share = worker_processes._IdleShare(read=lambda: next(readings),
+                                             processors=lambda: win32.Processors(mine=0xF000, every=0xFFFF))
+
+    assert idle_share() == 0.8 * 0.25

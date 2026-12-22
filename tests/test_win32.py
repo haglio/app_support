@@ -891,6 +891,7 @@ def _opened(pid: int) -> int:
 
 
 _PROCESS_ID_LIST, _ACCOUNTING = 3, 1
+_AFFINITY_LIMIT = 0x10
 
 
 @dataclasses.dataclass(frozen=True)
@@ -944,6 +945,24 @@ def _a_job(kernel32: _FakeDll, *process: int, **asked) -> JobObject:
 
 
 class TestAJobObject:
+    def test_its_processes_are_kept_to_the_processors_it_is_told_and_can_be_let_out_again(self):
+        kernel32 = _a_job_kernel32()
+        told = []
+        kernel32.SetInformationJobObject = lambda _job, _kind, limits, _size: told.append(
+            (limits._obj.basic.flags, limits._obj.basic.affinity)) or 1
+        job = _a_job(kernel32, A_PROCESS)
+
+        job.keep_to_processors(0xF000)
+        job.keep_to_processors(0xFFFF)
+
+        assert told == [(_AFFINITY_LIMIT, 0xF000), (_AFFINITY_LIMIT, 0xFFFF)]
+
+    def test_processors_windows_will_not_keep_it_to_are_a_refusal(self):
+        job = _a_job(_a_job_kernel32(limited=0), A_PROCESS)
+
+        with pytest.raises(OSError, match="SetInformationJobObject"):
+            job.keep_to_processors(0xF000)
+
     def test_the_process_goes_into_the_job_made_for_it(self):
         kernel32 = _a_job_kernel32()
 
