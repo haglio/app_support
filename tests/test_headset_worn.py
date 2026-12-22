@@ -6,7 +6,8 @@ import uuid
 import pytest
 
 from app_support import bell, headset_worn
-from app_support.headset_worn import HeadsetWornMark, is_worn
+from app_support.headset_worn import is_worn, worn_mark
+from app_support.his_mark import HisMark
 
 HIS_DESKTOP = "WinSta0\\Default"
 A_HIDDEN_DESKTOP = "WinSta0\\ExampleHiddenDesktop"
@@ -18,8 +19,8 @@ def _a_bell_of_the_tests_own(tmp_path, monkeypatch):
     monkeypatch.setattr(headset_worn, "PUT_ON_OR_TAKEN_OFF", tmp_path / "changed")
 
 
-def _mark(desktop: str = HIS_DESKTOP) -> HeadsetWornMark:
-    return HeadsetWornMark(desktop=lambda: desktop)
+def _mark(desktop: str = HIS_DESKTOP) -> HisMark:
+    return worn_mark(desktop=lambda: desktop)
 
 
 def test_the_headset_reads_worn_from_being_put_on_until_it_is_taken_off():

@@ -33,22 +33,22 @@ def spared_for_test_runs(every: int) -> int:
     return every >> (every.bit_length() - kept) << (every.bit_length() - kept)
 
 
-class RoomForTheHeadset:
-    def __init__(self, keep_to: Callable[[int], None], *, every: int,
-                 is_worn: Callable[[], bool] = headset_worn.is_worn) -> None:
-        self._keep_to, self._every, self._is_worn = keep_to, every, is_worn
-        self._one_at_a_time = threading.Lock()
-
-    def make_or_give_back(self) -> None:
-        with self._one_at_a_time:
-            self._keep_to(spared_for_test_runs(self._every) if self._is_worn() else self._every)
+def processors_for_test_runs(*, is_worn: Callable[[], bool] = headset_worn.is_worn,
+                             processors: Callable[[], win32.Processors] = win32.processors_of_this_process) -> int:
+    every = processors().every
+    return spared_for_test_runs(every) if is_worn() else every
 
 
 def _make_room_for_the_headset_while_it_is_worn() -> ListeningBell:
     run = win32.JobObject(win32.THIS_PROCESS, processes_may_break_away=True)
-    room = RoomForTheHeadset(run.keep_to_processors, every=win32.processors_of_this_process().every)
-    listening = headset_worn.whenever_it_changes(room.make_or_give_back)
-    room.make_or_give_back()
+    one_at_a_time = threading.Lock()
+
+    def make_or_give_back() -> None:
+        with one_at_a_time:
+            run.keep_to_processors(processors_for_test_runs())
+
+    listening = headset_worn.whenever_it_changes(make_or_give_back)
+    make_or_give_back()
     return listening
 
 

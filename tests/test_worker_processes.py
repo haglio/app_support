@@ -21,9 +21,10 @@ def test_this_worker_runs_below_normal_priority():
 """
 
 
-def _repo(tmp_path: Path, test: str) -> Path:
+def _repo(tmp_path: Path, test: str, *, first_plugin: str = "no:cacheprovider") -> Path:
     (tmp_path / "pyproject.toml").write_text(
-        '[tool.pytest.ini_options]\naddopts = "-p no:cacheprovider -p app_support.repo_checks"\n', encoding="utf-8")
+        '[tool.pytest.ini_options]\npythonpath = "."\n'
+        f'addopts = "-p no:cacheprovider -p {first_plugin} -p app_support.repo_checks"\n', encoding="utf-8")
     (tmp_path / "test_it.py").write_text(test, encoding="utf-8")
     return tmp_path
 
@@ -298,7 +299,7 @@ def test_the_run_and_what_it_started_make_room_only_while_the_headset_is_worn():
                                env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
                                creationflags=subprocess.CREATE_NO_WINDOW)
     try:
-        with headset_worn.HeadsetWornMark(desktop=lambda: "WinSta0\\\\Default") as mark:
+        with headset_worn.worn_mark(desktop=lambda: "WinSta0\\\\Default") as mark:
             mark.say(True)
             wait_until(lambda: win32.processors_of_this_process().mine != EVERY and _processors_of(started) != EVERY)
             mark.say(False)
@@ -311,11 +312,7 @@ def test_the_run_and_what_it_started_make_room_only_while_the_headset_is_worn():
 def _repo_with_a_mark_of_its_own(tmp_path: Path, test: str) -> Path:
     mark = f"Local\\app-support-test-{uuid.uuid4().hex}"
     (tmp_path / "a_mark_of_its_own.py").write_text(_A_MARK_OF_THE_TESTS_OWN.format(mark=mark), encoding="utf-8")
-    _repo(tmp_path, test)
-    (tmp_path / "pyproject.toml").write_text(
-        '[tool.pytest.ini_options]\npythonpath = "."\n'
-        'addopts = "-p no:cacheprovider -p a_mark_of_its_own -p app_support.repo_checks"\n', encoding="utf-8")
-    return tmp_path
+    return _repo(tmp_path, test, first_plugin="a_mark_of_its_own")
 
 
 def test_a_run_side_by_side_makes_room_for_the_headset_only_while_it_is_worn(tmp_path):
@@ -341,13 +338,13 @@ def test_a_run_may_still_start_a_program_that_is_to_outlive_it(tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def test_a_run_started_while_the_headset_is_worn_makes_room_from_the_start():
-    kept_to = []
-    room = worker_processes.RoomForTheHeadset(kept_to.append, every=0xFFFF, is_worn=lambda: True)
+def _processors_for_test_runs(*, worn: bool) -> int:
+    return worker_processes.processors_for_test_runs(
+        is_worn=lambda: worn, processors=lambda: win32.Processors(mine=0x000F, every=0xFFFF))
 
-    room.make_or_give_back()
 
-    assert kept_to == [0xF000]
+def test_test_runs_have_the_last_quarter_of_the_processors_while_the_headset_is_worn_and_all_of_them_otherwise():
+    assert (_processors_for_test_runs(worn=True), _processors_for_test_runs(worn=False)) == (0xF000, 0xFFFF)
 
 
 def test_a_run_leaves_the_headset_all_but_the_last_quarter_of_the_processors_and_never_none_for_itself():
