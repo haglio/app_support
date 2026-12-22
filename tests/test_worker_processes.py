@@ -338,20 +338,6 @@ def test_a_run_may_still_start_a_program_that_is_to_outlive_it(tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def _processors_for_test_runs(*, worn: bool) -> int:
-    return worker_processes.processors_for_test_runs(
-        is_worn=lambda: worn, processors=lambda: win32.Processors(mine=0x000F, every=0xFFFF))
-
-
-def test_test_runs_have_the_last_quarter_of_the_processors_while_the_headset_is_worn_and_all_of_them_otherwise():
-    assert (_processors_for_test_runs(worn=True), _processors_for_test_runs(worn=False)) == (0xF000, 0xFFFF)
-
-
-def test_a_run_leaves_the_headset_all_but_the_last_quarter_of_the_processors_and_never_none_for_itself():
-    assert [worker_processes.spared_for_test_runs(every) for every in (0xFFFF, 0xFF, 0b11, 0b1)] \
-        == [0xF000, 0xC0, 0b10, 0b1]
-
-
 def test_a_test_kept_to_a_quarter_of_the_processors_is_given_a_quarter_of_the_idle_computer():
     readings = iter([ComputerSeconds(busy=0.0, all=0.0), ComputerSeconds(busy=2.0, all=10.0)])
 

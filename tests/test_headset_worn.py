@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from app_support import bell, headset_worn
+from app_support import bell, headset_worn, win32
 from app_support.headset_worn import is_worn, worn_mark
 from app_support.his_mark import HisMark
 
@@ -72,3 +72,17 @@ def test_a_mark_let_go_when_the_headset_program_closes_leaves_it_not_worn():
         mark.say(True)
 
     assert is_worn() is False
+
+
+def _processors_for_test_runs(*, worn: bool) -> int:
+    return headset_worn.processors_for_test_runs(
+        is_worn=lambda: worn, processors=lambda: win32.Processors(mine=0x000F, every=0xFFFF))
+
+
+def test_test_runs_have_the_last_quarter_of_the_processors_while_the_headset_is_worn_and_all_of_them_otherwise():
+    assert (_processors_for_test_runs(worn=True), _processors_for_test_runs(worn=False)) == (0xF000, 0xFFFF)
+
+
+def test_a_run_leaves_the_headset_all_but_the_last_quarter_of_the_processors_and_never_none_for_itself():
+    assert [headset_worn.spared_for_test_runs(every) for every in (0xFFFF, 0xFF, 0b11, 0b1)] \
+        == [0xF000, 0xC0, 0b10, 0b1]
