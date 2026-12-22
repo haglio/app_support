@@ -268,6 +268,7 @@ from pathlib import Path
 
 from app_support import headset_worn
 
+HIS_OWN_MARK = headset_worn.HEADSET_WORN
 headset_worn.HEADSET_WORN = {mark!r}
 headset_worn.PUT_ON_OR_TAKEN_OFF = Path({mark!r} + ".changed")
 """
@@ -276,6 +277,7 @@ import os
 import subprocess
 import sys
 
+from a_mark_of_its_own import HIS_OWN_MARK
 from app_support import headset_worn, win32
 from app_support.threading_utils import wait_until
 
@@ -293,6 +295,10 @@ def _processors_of(started):
     return int(started.stdout.readline())
 
 
+def _he_is_wearing_it_himself():
+    return win32.is_mutex_held(HIS_OWN_MARK)
+
+
 def test_the_run_and_what_it_started_make_room_only_while_the_headset_is_worn():
     started = subprocess.Popen([sys._base_executable, "-c", SAYS_ITS_PROCESSORS], text=True,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -303,7 +309,8 @@ def test_the_run_and_what_it_started_make_room_only_while_the_headset_is_worn():
             mark.say(True)
             wait_until(lambda: win32.processors_of_this_process().mine != EVERY and _processors_of(started) != EVERY)
             mark.say(False)
-            wait_until(lambda: win32.processors_of_this_process().mine == EVERY and _processors_of(started) == EVERY)
+            wait_until(lambda: _he_is_wearing_it_himself()
+                       or win32.processors_of_this_process().mine == EVERY and _processors_of(started) == EVERY)
     finally:
         started.communicate("end\\n")
 """
