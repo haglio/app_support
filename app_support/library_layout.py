@@ -158,18 +158,9 @@ def everywhere_filed(in_the_library: Path) -> tuple[Path, ...]:
     return in_the_library, in_pcloud / in_the_library.relative_to(library)
 
 
-class TheOldLayoutIsGone(Exception):
-    pass
-
-
 @dataclass(frozen=True)
 class Filing:
     library: Path
-    reorganized: bool = True
-
-    def __post_init__(self) -> None:
-        if not self.reorganized:
-            raise TheOldLayoutIsGone(self.library)
 
     @property
     def items(self) -> Path:

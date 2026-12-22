@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import fields, replace
 from pathlib import Path
 
-import pytest
-
 from app_support import library_layout
 from app_support.library_layout import Filing, Place
 
@@ -147,11 +145,6 @@ def test_a_flick_and_its_enhanced_version_share_one_sound_file_which_follows_the
         LIBRARY / "audio/non_trash" / folder / "flick one.mp3",
         LIBRARY / "audio/trash" / folder / "flick one.mp3",
     ]
-
-
-def test_a_filing_of_the_old_layout_is_refused():
-    with pytest.raises(library_layout.TheOldLayoutIsGone):
-        Filing(LIBRARY, reorganized=False)
 
 
 def test_a_videos_funscript_and_record_are_in_the_trees_beside_the_items():
