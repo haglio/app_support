@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app_support import processes
+from app_support.pcloud import stall
 from app_support.pcloud.places import (
     on_the_pcloud_drive,
     where_its_links_lead,
@@ -21,6 +22,7 @@ class PcloudApp(Protocol):
     def installed(self) -> bool: ...
     def running(self) -> bool: ...
     def start(self) -> None: ...
+    def what_it_is_doing(self) -> Sequence[str]: ...
     def restart(self) -> None: ...
 
 
@@ -47,15 +49,16 @@ class Pcloud:
     def start(self) -> None:
         self._popen(["explorer.exe", str(self._exe)], **hidden_subprocess_kwargs())
 
+    def what_it_is_doing(self) -> list[str]:
+        return stall.what_pcloud_is_doing(self._running_pid)
+
     def restart(self) -> None:
         with self.stopped():
             pass
 
     @contextmanager
     def stopped(self) -> Iterator[None]:
-        pid = self._pid()
-        if pid is None:
-            raise RuntimeError("pCloud is not running")
+        pid = self._running_pid()
         if not processes.terminate(pid):
             raise RuntimeError("pCloud could not be stopped")
         processes.wait_for_end(pid)
@@ -63,6 +66,12 @@ class Pcloud:
             yield
         finally:
             self.start()
+
+    def _running_pid(self) -> int:
+        pid = self._pid()
+        if pid is None:
+            raise RuntimeError("pCloud is not running")
+        return pid
 
     def _pid(self) -> int | None:
         return next((process.pid for process in processes.running()
@@ -96,6 +105,7 @@ def bring_up_pcloud(
     on_starting()
     if answer is None and app.running():
         log("The pCloud drive did not answer within %gs; restarting pCloud", ANSWER_WITHIN_S)
+        _log_what_it_is_doing(app, log)
         app.restart()
     elif not app.running():
         log("pCloud is not running; starting it")
@@ -104,6 +114,14 @@ def bring_up_pcloud(
         return False
     log("The pCloud drive answered at %s", the_drive[0])
     return True
+
+
+def _log_what_it_is_doing(app: PcloudApp, log: Callable[..., object]) -> None:
+    try:
+        for line in app.what_it_is_doing():
+            log("Before the restart: %s", line)
+    except Exception as error:
+        log("Before the restart: nothing could be read (%s)", type(error).__name__)
 
 
 def wait_for_the_drive(*, canceled: Callable[[], bool], look: Look = look_in_a_child,
