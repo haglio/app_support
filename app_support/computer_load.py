@@ -3,7 +3,7 @@ from __future__ import annotations
 import ctypes
 from typing import NamedTuple
 
-_FILETIME_TICKS_A_SECOND = 10_000_000
+FILETIME_TICKS_A_SECOND = 10_000_000
 _KERNEL32_KEEPING_THE_LOCK = ctypes.PyDLL("kernel32") if hasattr(ctypes, "WinDLL") else None
 
 
@@ -21,8 +21,8 @@ def read_computer_seconds() -> ComputerSeconds:
     if not _KERNEL32_KEEPING_THE_LOCK.GetSystemTimes(
             ctypes.byref(idle), ctypes.byref(kernel_with_idle_in_it), ctypes.byref(user)):
         raise OSError("GetSystemTimes failed")
-    every = (kernel_with_idle_in_it.value + user.value) / _FILETIME_TICKS_A_SECOND
-    return ComputerSeconds(busy=every - idle.value / _FILETIME_TICKS_A_SECOND, all=every)
+    every = (kernel_with_idle_in_it.value + user.value) / FILETIME_TICKS_A_SECOND
+    return ComputerSeconds(busy=every - idle.value / FILETIME_TICKS_A_SECOND, all=every)
 
 
 class _MemoryStatusEx(ctypes.Structure):

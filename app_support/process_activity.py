@@ -5,12 +5,12 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from typing import NamedTuple
 
+from app_support.computer_load import FILETIME_TICKS_A_SECOND
+from app_support.processes import INFO_LENGTH_MISMATCH
 from app_support.win32_loader import load_dll
 
 _PROCESSES_AND_THEIR_THREADS = 5
-_TOO_SMALL = 0xC0000004
 _ROOM_FOR_THE_TABLE = 1 << 20
-_TICKS_A_SECOND = 10_000_000
 _THREAD_STATES = ("initialized", "ready", "running", "standby", "terminated", "waiting", "in transition",
                   "deferred ready")
 _WAITING = _THREAD_STATES.index("waiting")
@@ -53,7 +53,7 @@ class _ProcessRecord(ctypes.Structure):
 
     @property
     def processor_s(self) -> float:
-        return (self.user_ticks + self.kernel_ticks) / _TICKS_A_SECOND
+        return (self.user_ticks + self.kernel_ticks) / FILETIME_TICKS_A_SECOND
 
     @property
     def image(self) -> str:
@@ -73,7 +73,7 @@ def windows_table_of_processes(*, query: Callable[..., int] | None = None) -> ct
         status = query(_PROCESSES_AND_THEIR_THREADS, table, ctypes.c_ulong(room), ctypes.byref(needed)) & 0xFFFFFFFF
         if status == 0:
             return table
-        if status != _TOO_SMALL:
+        if status != INFO_LENGTH_MISMATCH:
             raise OSError(f"NtQuerySystemInformation failed: 0x{status:08x}")
         room = max(needed.value, room) + _ROOM_FOR_THE_TABLE
 
