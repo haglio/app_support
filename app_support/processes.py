@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from ctypes import wintypes
 
 from app_support import macos, win32
+from app_support.computer_load import FILETIME_TICKS_A_SECOND
 
 from .machine_line import first_ready
 
@@ -28,7 +29,7 @@ _BASIC_INFORMATION = 0
 # Windows' undocumented query for the console host serving a process; the answer's two low bits are flags.
 _CONSOLE_HOST_INFORMATION = 49
 _CONSOLE_HOST_FLAGS = 3
-_INFO_LENGTH_MISMATCH = 0xC0000004
+INFO_LENGTH_MISMATCH = 0xC0000004
 _UNIX_EPOCH_AS_FILETIME = 116444736000000000
 _STILL_ACTIVE = 259
 _SYNCHRONIZE = 0x00100000
@@ -258,7 +259,7 @@ def _started(handle) -> float:
 
 
 def _unix_seconds(filetime: int) -> float:
-    return (filetime - _UNIX_EPOCH_AS_FILETIME) / 10_000_000
+    return (filetime - _UNIX_EPOCH_AS_FILETIME) / FILETIME_TICKS_A_SECOND
 
 
 def _exe(handle) -> str:
@@ -272,7 +273,7 @@ def _exe(handle) -> str:
 def _command_line(handle) -> str:
     needed = wintypes.ULONG(0)
     status = _ntdll.NtQueryInformationProcess(handle, _COMMAND_LINE_INFORMATION, None, 0, ctypes.byref(needed))
-    if status & 0xFFFFFFFF != _INFO_LENGTH_MISMATCH or not needed.value:
+    if status & 0xFFFFFFFF != INFO_LENGTH_MISMATCH or not needed.value:
         return ""
     buffer = ctypes.create_string_buffer(needed.value)
     if _ntdll.NtQueryInformationProcess(handle, _COMMAND_LINE_INFORMATION, buffer, needed,

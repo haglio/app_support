@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from app_support import copyable_alert
+from app_support.computer_load import FILETIME_TICKS_A_SECOND
 from app_support.win32_loader import win_functype
 from app_support.work_on_this import WorkOnThis
 
@@ -659,7 +660,7 @@ def _busy_seconds_from(times_of, handle) -> float | None:
     created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
     if not times_of(handle, *map(ctypes.byref, (created, ended, kernel, user))):
         return None
-    return (_ticks(kernel) + _ticks(user)) / _TICKS_A_SECOND
+    return (_ticks(kernel) + _ticks(user)) / FILETIME_TICKS_A_SECOND
 
 
 _ACCOUNTING = 1
@@ -671,7 +672,6 @@ _PRIORITY_CLASS = 0x00000020
 _AFFINITY = 0x00000010
 _MAXIMUM_WAIT_OBJECTS = 64
 _ENDED_WITHIN_MS = 10_000
-_TICKS_A_SECOND = 10_000_000
 
 
 class _Accounting(ctypes.Structure):
@@ -816,7 +816,7 @@ def _busy_seconds_of(query, job: int | None) -> float | None:
     spent = _Accounting()
     if not query(job, _ACCOUNTING, ctypes.byref(spent), ctypes.sizeof(spent), None):
         return None
-    return (spent.user + spent.kernel) / _TICKS_A_SECOND
+    return (spent.user + spent.kernel) / FILETIME_TICKS_A_SECOND
 
 
 def busy_seconds_of_the_job_this_process_runs_in(*, kernel32=_kernel32) -> float:
