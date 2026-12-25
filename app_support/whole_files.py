@@ -35,11 +35,11 @@ def move_a_whole_file(whole: Path, final: Path) -> None:
     except OSError as refused:
         if refused.errno != errno.EXDEV:
             raise
-        _copy_then_rename(whole, final)
+        copy_a_whole_file(whole, final)
         whole.unlink()
 
 
-def _copy_then_rename(whole: Path, final: Path) -> None:
+def copy_a_whole_file(whole: Path, final: Path) -> None:
     arriving = final.parent / f"{whole.name}{_PASSED_OVER_BY_PCLOUDS_SYNC}"
     try:
         shutil.copyfile(whole, arriving)
