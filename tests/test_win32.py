@@ -41,6 +41,7 @@ from app_support.win32 import (
     implicit_app_shortcuts,
     is_mutex_held,
     mutex_name,
+    newest_event,
     process_started,
     put_this_process_at,
     read_shortcut,
@@ -1497,6 +1498,27 @@ class TestSecondsSinceInput:
 @pytest.mark.skipif(not hasattr(ctypes, "windll"), reason="the input clock: only Windows can say")
 def test_the_session_s_own_last_input_is_never_in_the_future():
     assert seconds_since_input() >= 0
+
+
+class TestNewestEvent:
+    @staticmethod
+    def _asked(last_error: int = 0, **answers: int) -> str | None:
+        given = {"EvtQuery": 7, "EvtNext": 1, "EvtRender": 1, "EvtClose": 1, **answers}
+        api = _FakeDll(**{name: _FakeFunction(answer) for name, answer in given.items()})
+        return newest_event("Application", "*", wevtapi=lambda: api, last_error=lambda: last_error)
+
+    def test_a_log_holding_no_such_event_has_no_newest_one(self):
+        assert self._asked(EvtNext=0, last_error=259) is None
+
+    @pytest.mark.parametrize("refused", ["EvtQuery", "EvtNext", "EvtRender"])
+    def test_a_refusal_names_the_call_windows_refused(self, refused):
+        with pytest.raises(OSError, match=f"{refused} failed: 5"):
+            self._asked(**{refused: 0}, last_error=5)
+
+
+@pytest.mark.skipif(not hasattr(ctypes, "windll"), reason="Windows' own event log: only Windows keeps one")
+def test_the_newest_event_comes_back_as_windows_wrote_it():
+    assert "<TimeCreated SystemTime='" in newest_event("System", "*")
 
 
 class _WindowsKeepingTheWindowInFrontOnTop:
