@@ -45,6 +45,10 @@ def _user32():
     return _load("user32")
 
 
+def _wevtapi():
+    return _load("wevtapi")
+
+
 def _last_error() -> int:
     """The code the last call through a ``use_last_error`` handle set; ``ctypes.get_last_error`` exists only on Windows."""
     return ctypes.get_last_error()
@@ -873,6 +877,50 @@ def seconds_since_input(*, user32=_user32, kernel32=_kernel32) -> float:
     if not last_input(ctypes.pointer(info)):
         raise OSError("GetLastInputInfo failed")
     return seconds_since_tick(info.dwTime, kernel32=kernel32)
+
+
+_EVT_QUERY_CHANNEL_PATH = 0x1
+_EVT_QUERY_REVERSE_DIRECTION = 0x200
+_EVT_RENDER_EVENT_XML = 1
+_ERROR_NO_MORE_ITEMS = 259
+_EVENT_WAIT_MS = 1000
+
+
+def newest_event(log: str, query: str, *, wevtapi=_wevtapi, last_error=_last_error) -> str | None:
+    api = wevtapi()
+    close = _declare(api, "EvtClose", wintypes.BOOL, wintypes.HANDLE)
+    found = _declare(api, "EvtQuery", wintypes.HANDLE, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                     wintypes.DWORD)(None, log, query, _EVT_QUERY_CHANNEL_PATH | _EVT_QUERY_REVERSE_DIRECTION)
+    if not found:
+        raise OSError(f"EvtQuery failed: {last_error()}")
+    try:
+        event, returned = wintypes.HANDLE(), wintypes.DWORD()
+        if not _declare(api, "EvtNext", wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD,
+                        ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD, wintypes.DWORD,
+                        ctypes.POINTER(wintypes.DWORD))(
+                found, 1, ctypes.pointer(event), _EVENT_WAIT_MS, 0, ctypes.pointer(returned)):
+            code = last_error()
+            if code == _ERROR_NO_MORE_ITEMS:
+                return None
+            raise OSError(f"EvtNext failed: {code}")
+        try:
+            return _event_as_xml(api, event, last_error)
+        finally:
+            close(event)
+    finally:
+        close(found)
+
+
+def _event_as_xml(api, event, last_error: Callable[[], int]) -> str:
+    render = _declare(api, "EvtRender", wintypes.BOOL, wintypes.HANDLE, wintypes.HANDLE, wintypes.DWORD,
+                      wintypes.DWORD, ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD))
+    needed, properties = wintypes.DWORD(), wintypes.DWORD()
+    render(None, event, _EVT_RENDER_EVENT_XML, 0, None, ctypes.pointer(needed), ctypes.pointer(properties))
+    text = ctypes.create_unicode_buffer(needed.value // ctypes.sizeof(ctypes.c_wchar) + 1)
+    if not render(None, event, _EVT_RENDER_EVENT_XML, ctypes.sizeof(text), text, ctypes.pointer(needed),
+                  ctypes.pointer(properties)):
+        raise OSError(f"EvtRender failed: {last_error()}")
+    return text.value
 
 
 def force_foreground_window(hwnd: int, *, user32=_user32, kernel32=_kernel32) -> bool:
