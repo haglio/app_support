@@ -249,6 +249,17 @@ def test_work_done_while_pcloud_is_stopped_happens_between_its_end_and_its_start
     assert events == ["ended", "work", "started"]
 
 
+def test_a_stopped_pcloud_stays_stopped_until_it_is_started(monkeypatch, tmp_path):
+    events = []
+    monkeypatch.setattr(Pcloud, "_pid", lambda self: 7)
+    monkeypatch.setattr(running.processes, "terminate", lambda pid: events.append(f"ended {pid}") or True)
+    monkeypatch.setattr(running.processes, "wait_for_end", lambda pid: events.append(f"waited for {pid}") or True)
+
+    Pcloud(tmp_path / "pCloud.exe", popen=lambda *a, **k: events.append("started")).stop()
+
+    assert events == ["ended 7", "waited for 7"]
+
+
 def test_pcloud_that_is_not_running_cannot_be_stopped_for_work(monkeypatch, tmp_path):
     monkeypatch.setattr(running.processes, "running", list)
     started = Started()
