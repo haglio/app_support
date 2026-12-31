@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from app_support.drive_testing import files_flushed_to_the_disk
 from app_support.json_store import STALE_S, WAIT_S, locked_update, read_json, read_json_or_empty
 
 
@@ -186,6 +187,15 @@ def test_a_document_that_will_not_parse_stops_the_update_before_it_writes(tmp_pa
 
     assert path.read_text(encoding="utf-8") == '{"video": {"act"'
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_an_update_is_on_the_disk_before_it_takes_the_old_documents_place(tmp_path):
+    document = tmp_path / "record.json"
+
+    with files_flushed_to_the_disk() as flushed:
+        locked_update(document, lambda _held: {"act": "alpha"})
+
+    assert flushed == [document.stat().st_ino]
 
 
 def test_an_update_leaves_the_document_and_nothing_beside_it(tmp_path):
