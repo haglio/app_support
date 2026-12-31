@@ -68,6 +68,8 @@ More that every repo in the family needs, and used to keep its own copy of:
   dry run (`HAGLIO_LAUNCHER_DRY_RUN=1`) that reports what it would start, which
   is how a suite runs each launcher under the real script host.
   `python -m app_support.launcher --write` renders a checkout's launchers.
+- **`safety_mode`** — whether his computer's safety mode is on, which its record in
+  `~/.haglio` says. Every launcher asks before anything else and starts nothing while it is.
 - **`windows_settings`** — what each app relies on Windows to keep, listed in
   its own `pyproject.toml` beside its launchers: the shortcuts that start one
   of them (`[tool.haglio.shortcuts."<name>"]`, kept on the taskbar, in the Start

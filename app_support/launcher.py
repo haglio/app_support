@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PureWindowsPath
 
-from app_support import copyable_alert, loading_screen, one_copy, production_update
+from app_support import copyable_alert, loading_screen, one_copy, production_update, safety_mode
 from app_support.subprocess_utils import run_process_tree
 
 DRY_RUN = "HAGLIO_LAUNCHER_DRY_RUN"
@@ -233,6 +233,7 @@ def render(launcher: Launcher, *, before_decline: bool = False) -> str:
         _report(launcher),
         _launch(launcher, before_decline=before_decline),
         _command(launcher),
+        _SAFETY_MODE_IS_ON.splitlines(),
         _QUOTE.splitlines(),
         _tell(launcher, before_decline=before_decline).splitlines(),
     ]
@@ -457,6 +458,19 @@ def _report(launcher: Launcher) -> list[str]:
     return lines
 
 
+_SAFETY_MODES_RECORD = PureWindowsPath(safety_mode.record_file().relative_to(Path.home()))
+_NOTHING_STARTS_IN_SAFETY_MODE = "  If SafetyModeIsOn() Then Exit Sub"
+_SAFETY_MODE_IS_ON = f"""\
+Function SafetyModeIsOn()
+  SafetyModeIsOn = fso.FileExists(shell.Environment("Process").Item("USERPROFILE") & "\\{_SAFETY_MODES_RECORD}")
+End Function
+"""
+
+
+def without_safety_mode(rendered: str) -> str:
+    return rendered.replace(_NOTHING_STARTS_IN_SAFETY_MODE + "\n", "").replace(_SAFETY_MODE_IS_ON + "\n", "")
+
+
 def _launch(launcher: Launcher, *, before_decline: bool) -> list[str]:
     if launcher.venv == "primary":
         missing = '"The primary checkout\'s virtual environment is missing:"'
@@ -464,6 +478,7 @@ def _launch(launcher: Launcher, *, before_decline: bool) -> list[str]:
         missing = 'app & "\'s virtual environment is missing:"'
     return [
         "Sub Launch()",
+        _NOTHING_STARTS_IN_SAFETY_MODE,
         "  If Not fso.FileExists(interpreter) Then",
         f"    Refuse {missing} & vbCrLf & interpreter",
         "  End If",
@@ -965,7 +980,8 @@ _ERROR_BOX_BEFORE_THE_CHECK_MARK = _text(subprocess.list2cmdline(
 
 def _renderings(launcher: Launcher) -> set[str]:
     current = {render(launcher), render(launcher, before_decline=True)}
-    return current | {text.replace(_ERROR_BOX, _ERROR_BOX_BEFORE_THE_CHECK_MARK) for text in current}
+    current |= {text.replace(_ERROR_BOX, _ERROR_BOX_BEFORE_THE_CHECK_MARK) for text in current}
+    return current | {without_safety_mode(text) for text in current}
 
 
 def differences(checkout: Path) -> list[str]:
