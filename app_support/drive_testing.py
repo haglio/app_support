@@ -58,3 +58,10 @@ def folders_listed() -> Iterator[list[str]]:
     with patch.object(os, "scandir", listing):
         yield read
 
+
+
+@contextmanager
+def files_flushed_to_the_disk() -> Iterator[list[int]]:
+    flushed: list[int] = []
+    with patch("os.fsync", side_effect=lambda handle: flushed.append(os.fstat(handle).st_ino)):
+        yield flushed

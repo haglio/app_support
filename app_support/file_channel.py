@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
+from typing import IO
 
 from .bell import WrittenSinceAsked, ring
 from .file_held_alone import opened_alone
@@ -35,11 +36,18 @@ def retried_while_held[T](
     return act()
 
 
+def _opened_for(content: str | bytes, path: Path, *, newline: str | None) -> IO:
+    if isinstance(content, bytes):
+        return path.open("wb")
+    return path.open("w", encoding="utf-8", newline=newline)
+
+
 def publish_whole(
     path: Path,
     content: str | bytes,
     *,
     newline: str | None = None,
+    outlasts_a_crash: bool = False,
     attempts: int = _ATTEMPTS_WHILE_HELD,
     delay_s: float = _DELAY_WHILE_HELD_S,
 ) -> bool:
@@ -50,11 +58,11 @@ def publish_whole(
     mine = path.with_suffix(f".{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, bytes):
-            mine.write_bytes(content)
-        else:
-            with mine.open("w", encoding="utf-8", newline=newline) as handle:
-                handle.write(content)
+        with _opened_for(content, mine, newline=newline) as handle:
+            handle.write(content)
+            if outlasts_a_crash:
+                handle.flush()
+                os.fsync(handle.fileno())
         retried_while_held(lambda: os.replace(mine, path), attempts=attempts, delay_s=delay_s)
     except OSError:
         with contextlib.suppress(OSError):
@@ -69,11 +77,13 @@ def write_whole(
     content: str | bytes,
     *,
     newline: str | None = None,
+    outlasts_a_crash: bool = False,
     attempts: int = _ATTEMPTS_WHILE_HELD,
     delay_s: float = _DELAY_WHILE_HELD_S,
 ) -> None:
     if not publish_whole(
-        path, content, newline=newline, attempts=attempts, delay_s=delay_s
+        path, content, newline=newline, outlasts_a_crash=outlasts_a_crash,
+        attempts=attempts, delay_s=delay_s
     ):
         raise OSError(f"could not replace {path}")
 
