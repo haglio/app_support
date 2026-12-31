@@ -22,7 +22,14 @@ import pytest
 from eventually import eventually
 from production_machine import IDENTIFIED, git
 
-from app_support import copyable_alert, launcher, loading_screen, one_copy, production_update
+from app_support import (
+    copyable_alert,
+    launcher,
+    loading_screen,
+    one_copy,
+    production_update,
+    safety_mode,
+)
 from app_support.launcher import (
     LauncherSpecError,
     ScriptHostRun,
@@ -226,6 +233,18 @@ class TestTheFilesOnDisk:
         assert new_box in said
         assert old_box != new_box
         rendered.write_text(said.replace(new_box, old_box), encoding="utf-8")
+
+        assert launcher.differences(checkout) == []
+
+    def test_a_launcher_rendered_before_safety_mode_passes_until_its_app_renders_again(self, tmp_path: Path):
+        checkout = _checkout(tmp_path, NOTED)
+        rendered = _rendered(checkout)
+        said = rendered.read_text(encoding="utf-8")
+        before = launcher.without_safety_mode(said)
+        assert "safety_mode" in said
+        assert "SafetyMode" not in before
+        assert "safety_mode" not in before
+        rendered.write_text(before, encoding="utf-8")
 
         assert launcher.differences(checkout) == []
 
@@ -740,6 +759,17 @@ class TestALaunch:
         assert run.returncode == 1
         interpreter = checkout / ".venv" / "Scripts" / "python.exe"
         assert f"dialog: Example's virtual environment is missing:\n{interpreter}" in run.output
+        assert not (checkout / "state").exists()
+
+    def test_nothing_is_said_or_started_while_safety_mode_is_on(self, tmp_path: Path, monkeypatch):
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
+        safety_mode.record_file().parent.mkdir()
+        safety_mode.record_file().write_text("{}", encoding="utf-8")
+        checkout = _checkout(tmp_path, SCREENED)
+
+        run = run_under_script_host(_rendered(checkout), dry_run=False)
+
+        assert (run.returncode, run.output) == (0, "")
         assert not (checkout / "state").exists()
 
     @pytest.mark.timeout(120)
