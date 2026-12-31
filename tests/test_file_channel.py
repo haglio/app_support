@@ -11,6 +11,7 @@ from held_files import held_until_the_first_wait_on_it
 
 from app_support import file_channel
 from app_support.bell import LISTENERS_PER_PATH, ListeningBell, ring
+from app_support.drive_testing import files_flushed_to_the_disk
 from app_support.file_channel import (
     CommandInbox,
     VerbSender,
@@ -413,6 +414,32 @@ def test_bytes_are_published_whole_the_same_way_with_nothing_left_beside_them(tm
     assert (path.read_bytes(), [found.name for found in tmp_path.iterdir()]) == (b"\x00new\xff", ["made up.bin"])
 
 
+@pytest.mark.parametrize("content", ["made up\n", b"made up\n"])
+def test_a_file_that_must_outlast_a_crash_reaches_the_disk_before_it_takes_the_old_ones_place(
+        tmp_path: Path, content: str | bytes):
+    path = tmp_path / "settings.ini"
+    path.write_bytes(b"old\n")
+    on_the_disk: list[tuple[bytes, bytes]] = []
+
+    def flushed(_handle: int) -> None:
+        [unplaced] = tmp_path.glob("*.tmp")
+        on_the_disk.append((unplaced.read_bytes().replace(b"\r\n", b"\n"), path.read_bytes()))
+
+    with patch("app_support.file_channel.os.fsync", side_effect=flushed):
+        write_whole(path, content, outlasts_a_crash=True)
+
+    assert on_the_disk == [(b"made up\n", b"old\n")]
+    assert read_whole(path) == "made up\n"
+
+
+def test_only_a_file_that_must_outlast_a_crash_waits_on_the_disk(tmp_path: Path):
+    with files_flushed_to_the_disk() as flushed:
+        assert publish_whole(tmp_path / "status.txt", "1") is True
+        assert publish_whole(tmp_path / "settings.ini", "1", outlasts_a_crash=True) is True
+
+    assert flushed == [(tmp_path / "settings.ini").stat().st_ino]
+
+
 def test_a_rewrite_that_could_not_land_raises_since_an_unread_false_reads_as_landed(tmp_path: Path):
     path = tmp_path / "session.json"
 
@@ -525,14 +552,10 @@ def test_a_temp_file_another_program_holds_a_moment_after_a_failed_replace_is_st
 
 def test_a_temp_file_whose_writing_failed_part_way_is_taken_away(tmp_path: Path):
     path = tmp_path / "record.bin"
-    real_write_bytes = Path.write_bytes
+    disk_full = OSError(28, "There is not enough space on the disk")
 
-    def fails_part_way(self, data):
-        real_write_bytes(self, data[:2])
-        raise OSError(28, "There is not enough space on the disk")
-
-    with patch.object(Path, "write_bytes", fails_part_way):
-        assert publish_whole(path, b"the new one") is False
+    with patch("app_support.file_channel.os.fsync", side_effect=disk_full):
+        assert publish_whole(path, b"the new one", outlasts_a_crash=True) is False
 
     assert list(tmp_path.iterdir()) == []
 
