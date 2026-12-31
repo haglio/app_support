@@ -42,6 +42,14 @@ def _opened_for(content: str | bytes, path: Path, *, newline: str | None) -> IO:
     return path.open("w", encoding="utf-8", newline=newline)
 
 
+def _put_on_the_disk(handle: IO, path: Path) -> None:
+    handle.flush()
+    try:
+        os.fsync(handle.fileno())
+    except OSError:
+        _log.warning("%s may not survive a crash of the computer", path, exc_info=True)
+
+
 def publish_whole(
     path: Path,
     content: str | bytes,
@@ -61,8 +69,7 @@ def publish_whole(
         with _opened_for(content, mine, newline=newline) as handle:
             handle.write(content)
             if outlasts_a_crash:
-                handle.flush()
-                os.fsync(handle.fileno())
+                _put_on_the_disk(handle, path)
         retried_while_held(lambda: os.replace(mine, path), attempts=attempts, delay_s=delay_s)
     except OSError:
         with contextlib.suppress(OSError):

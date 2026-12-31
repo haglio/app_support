@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 import threading
 from contextlib import ExitStack
@@ -432,6 +433,17 @@ def test_a_file_that_must_outlast_a_crash_reaches_the_disk_before_it_takes_the_o
     assert read_whole(path) == "made up\n"
 
 
+def test_a_disk_that_refuses_the_flush_still_takes_the_new_file_and_the_log_says_so(tmp_path: Path, caplog):
+    path = tmp_path / "settings.ini"
+    path.write_text("old", encoding="utf-8")
+
+    with patch("app_support.file_channel.os.fsync", side_effect=OSError("a made-up refusal")):
+        assert publish_whole(path, "new", outlasts_a_crash=True) is True
+
+    assert read_whole(path) == "new"
+    assert "settings.ini" in caplog.text
+
+
 def test_only_a_file_that_must_outlast_a_crash_waits_on_the_disk(tmp_path: Path):
     with files_flushed_to_the_disk() as flushed:
         assert publish_whole(tmp_path / "status.txt", "1") is True
@@ -550,12 +562,16 @@ def test_a_temp_file_another_program_holds_a_moment_after_a_failed_replace_is_st
     assert list(tmp_path.iterdir()) == []
 
 
+class _FileOnAFullDisk(io.FileIO):
+    def write(self, _content) -> int:
+        raise OSError(28, "There is not enough space on the disk")
+
+
 def test_a_temp_file_whose_writing_failed_part_way_is_taken_away(tmp_path: Path):
     path = tmp_path / "record.bin"
-    disk_full = OSError(28, "There is not enough space on the disk")
 
-    with patch("app_support.file_channel.os.fsync", side_effect=disk_full):
-        assert publish_whole(path, b"the new one", outlasts_a_crash=True) is False
+    with patch("app_support.file_channel._opened_for", lambda _content, temp, newline: _FileOnAFullDisk(temp, "w")):
+        assert publish_whole(path, b"the new one") is False
 
     assert list(tmp_path.iterdir()) == []
 
