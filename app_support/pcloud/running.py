@@ -56,12 +56,15 @@ class Pcloud:
         with self.stopped():
             pass
 
-    @contextmanager
-    def stopped(self) -> Iterator[None]:
+    def stop(self) -> None:
         pid = self._running_pid()
         if not processes.terminate(pid):
             raise RuntimeError("pCloud could not be stopped")
         processes.wait_for_end(pid)
+
+    @contextmanager
+    def stopped(self) -> Iterator[None]:
+        self.stop()
         try:
             yield
         finally:
