@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import subprocess
 import time
 from collections.abc import Callable
@@ -9,7 +10,7 @@ from enum import Enum, auto
 from functools import partial as later
 from pathlib import Path
 
-from app_support import mp4_index, topaz
+from app_support import ffmpeg_progress, mp4_index, topaz
 from app_support.subprocess_utils import (
     A_CHILD_NO_KILL_ENDS_IS_LEFT_AFTER_S,
     ending_together,
@@ -36,13 +37,18 @@ class Encoded:
 
 def encode(original: Path, partial: Path, out: Path, settings: topaz.Settings, *,
            timeout: float | None = None, should_stop: Callable[[], bool] | None = None,
+           progress: Callable[[float], None] | None = None,
            popen: Callable[..., subprocess.Popen] = subprocess.Popen,
            clock: Callable[[], float] = time.monotonic) -> Encoded:
-    said = partial.with_name(f"{partial.name}.stderr")
+    said, told = (partial.with_name(f"{partial.name}.{stream}") for stream in ("stderr", "stdout"))
+    command = topaz.command(original, partial, settings)
+    if progress is not None:
+        command[1:1] = ffmpeg_progress.TOLD_ON_STDOUT
+        should_stop = _passing_on(told, progress, should_stop)
     try:
-        with open(said, "wb") as saying:
-            child = popen(topaz.command(original, partial, settings), env=topaz.environment(),
-                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=saying,
+        with open(os.devnull if progress is None else told, "wb") as telling, open(said, "wb") as saying:
+            child = popen(command, env=topaz.environment(),
+                          stdin=subprocess.DEVNULL, stdout=telling, stderr=saying,
                           **hidden_subprocess_kwargs(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS))
             ended = _waited_for(child, timeout, should_stop, clock)
         if isinstance(ended, Outcome):
@@ -53,6 +59,17 @@ def encode(original: Path, partial: Path, out: Path, settings: topaz.Settings, *
     finally:
         partial.unlink(missing_ok=True)
         said.unlink(missing_ok=True)
+        told.unlink(missing_ok=True)
+
+
+def _passing_on(told: Path, progress: Callable[[float], None],
+                should_stop: Callable[[], bool] | None) -> Callable[[], bool]:
+    def asked() -> bool:
+        seconds = ffmpeg_progress.seconds_written(told)
+        if seconds is not None:
+            progress(seconds)
+        return should_stop is not None and should_stop()
+    return asked
 
 
 def _waited_for(child: subprocess.Popen, timeout: float | None,

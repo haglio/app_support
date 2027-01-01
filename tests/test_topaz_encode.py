@@ -15,7 +15,8 @@ class _Encode:
     _handle = 0
 
     def __init__(self, writes: bytes | None = b"enhanced", exit_code: int | None = 0, says: bytes = b"",
-                 runs_for: int = 0) -> None:
+                 runs_for: int = 0, reports: tuple[bytes, ...] = ()) -> None:
+        self._reports = list(reports)
         self._writes, self._exit_code, self._says, self._runs_for = writes, exit_code, says, runs_for
         self.argv: list[str] = []
         self.kwargs: dict = {}
@@ -32,6 +33,9 @@ class _Encode:
 
     def wait(self, timeout=None):
         self.waited_for.append(timeout)
+        if self._reports:
+            self.kwargs["stdout"].write(self._reports.pop(0))
+            self.kwargs["stdout"].flush()
         if self.ended:
             return -9
         if self._exit_code is None or len(self.waited_for) <= self._runs_for:
@@ -155,6 +159,27 @@ def test_an_encode_nobody_asks_to_stop_runs_to_its_end_while_it_is_asked(tmp_pat
 
     assert made == Encoded(Outcome.MADE)
     assert len(child.waited_for) == 3
+
+
+def test_an_encode_says_how_many_seconds_it_has_written_as_it_goes(tmp_path):
+    written = []
+    child = _Encode(runs_for=2, reports=(b"out_time_us=1500000\n", b"out_time_us=4000000\n"))
+
+    made, partial, _out = _encoded(tmp_path, child, progress=written.append)
+
+    assert made == Encoded(Outcome.MADE)
+    assert written == [1.5, 4.0]
+    assert child.argv[1:3] == ["-progress", "pipe:1"]
+    assert list(partial.parent.iterdir()) == []
+
+
+def test_an_encode_that_says_how_far_it_is_can_still_be_stopped(tmp_path):
+    asked = iter([False, False, True])
+
+    stopped, _partial, _out = _encoded(tmp_path, _Encode(exit_code=None), progress=lambda _seconds: None,
+                                       should_stop=lambda: next(asked))
+
+    assert stopped.outcome is Outcome.STOPPED
 
 
 def test_an_enhanced_video_that_cannot_be_put_in_place_fails_and_the_older_one_stays(tmp_path):
