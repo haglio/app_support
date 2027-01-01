@@ -6,12 +6,12 @@ import uuid
 from collections.abc import Callable
 
 import pytest
-from eventually import eventually
 
 from app_support import processes
-from app_support.threading_utils import start_daemon_thread
+from app_support.threading_utils import start_daemon_thread, wait_until
 
-LIFESPAN_S = 300
+LIFESPAN_S = 3600
+LOOK_EVERY_S = 0.1
 TO_START_S = 120.0
 PROMPTLY_S = 30.0
 
@@ -36,8 +36,7 @@ class ALauncherAndItsChild:
 def timed_once(started: Callable[[], bool]) -> type[subprocess.Popen]:
     class ItsTimeStartsOnceItHasStarted(subprocess.Popen):
         def communicate(self, input=None, timeout=None):
-            if not eventually(started, within_s=TO_START_S):
-                raise AssertionError(f"the child had not started {TO_START_S:g} s after it was asked to")
+            wait_until(started, interval=LOOK_EVERY_S)
             return super().communicate(input, timeout)
 
     return ItsTimeStartsOnceItHasStarted

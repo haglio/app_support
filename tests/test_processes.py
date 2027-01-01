@@ -7,10 +7,10 @@ import time
 import uuid
 
 import pytest
-from eventually import eventually
 from git_bash_programs import waited_for
 
 from app_support import processes
+from app_support.threading_utils import wait_until
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Win32's processes")
 
@@ -44,7 +44,7 @@ def sleeper():
 
 
 def _the(child: subprocess.Popen) -> processes.Process:
-    return waited_for(lambda process: process.pid == child.pid and process.cmdline, str(child.pid))
+    return waited_for(lambda process: process.pid == child.pid and process.cmdline)
 
 
 @windows_only
@@ -306,7 +306,7 @@ class TestOneProcess:
         child = subprocess.Popen([PYTHON, "-c", _WRITES_UNTIL_STOPPED, str(counter)],
                                  creationflags=subprocess.CREATE_NO_WINDOW)
         try:
-            assert eventually(lambda: _size(counter) >= 3), "the child never started writing"
+            wait_until(lambda: _size(counter) >= 3)
 
             assert processes.suspend(child.pid)
             frozen = _size(counter)
@@ -314,7 +314,7 @@ class TestOneProcess:
             assert _size(counter) == frozen, "the suspended child kept writing"
 
             assert processes.resume(child.pid)
-            assert eventually(lambda: _size(counter) > frozen), "the resumed child never wrote again"
+            wait_until(lambda: _size(counter) > frozen)
         finally:
             child.kill()
             child.wait(timeout=10)

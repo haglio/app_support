@@ -13,10 +13,11 @@ import pytest
 
 from app_support import osr2_slot as slot_module
 from app_support.osr2_slot import Osr2Sender, Osr2Slot
-from app_support.threading_utils import start_daemon_thread
+from app_support.threading_utils import start_daemon_thread, wait_until
 
 _LOGGER = "test.app_support.osr2_slot"
 _WITHIN_S = 5.0
+_BETWEEN_SENDS_S = 0.005
 
 
 def _slot() -> Osr2Slot:
@@ -55,13 +56,11 @@ def heard(caplog):
 
 
 def _the_log_says(caplog, words: str) -> str:
-    deadline = time.monotonic() + _WITHIN_S
-    while time.monotonic() < deadline:
-        for message in caplog.messages:
-            if words in message:
-                return message
-        time.sleep(0.01)
-    raise AssertionError(f"nothing logged said {words!r}: {caplog.messages}")
+    def said() -> list[str]:
+        return [message for message in caplog.messages if words in message]
+
+    wait_until(said)
+    return said()[0]
 
 
 @contextlib.contextmanager
@@ -445,14 +444,19 @@ class Clock:
         return self.now
 
 
-def _keep_sending(sender: Osr2Sender, until, *, within_s: float = _WITHIN_S) -> bool:
-    deadline = time.monotonic() + within_s
-    while time.monotonic() < deadline:
+def _send_until(sender: Osr2Sender, until) -> None:
+    def sent_and_done() -> bool:
         sender.send("L05000I100")
-        if until():
-            return True
-        time.sleep(0.005)
-    return until()
+        return until()
+
+    wait_until(sent_and_done, interval=_BETWEEN_SENDS_S)
+
+
+def _keep_sending(*senders: Osr2Sender) -> None:
+    for _ in range(100):
+        for sender in senders:
+            sender.send("L05000I100")
+        time.sleep(_BETWEEN_SENDS_S)
 
 
 @pytest.fixture
@@ -486,7 +490,7 @@ class TestASendersSide:
         sender = _a_sender(listening, "Portrait")
         sender.want(True)
 
-        assert _keep_sending(sender, lambda: listening.holder == "portrait")
+        _send_until(sender, lambda: listening.holder == "portrait")
         sender.close()
 
     def test_what_a_sender_sends_while_it_holds_the_osr2_reaches_the_osr2(
@@ -499,7 +503,7 @@ class TestASendersSide:
             reached.extend(written.so_far())
             return bool(reached)
 
-        _keep_sending(sender, something_reached_the_osr2)
+        _send_until(sender, something_reached_the_osr2)
 
         assert reached[0] == ("main", "L05000I100")
         sender.close()
@@ -510,7 +514,7 @@ class TestASendersSide:
         sender.want(True)
 
         assert sender.send("L09999I100") is False
-        _keep_sending(sender, lambda: listening.holder == "main")
+        _send_until(sender, lambda: listening.holder == "main")
         assert sender.send("L09999I100") is True
         sender.close()
         assert sender.send("L09999I100") is False
@@ -520,7 +524,7 @@ class TestASendersSide:
         sender.want(True)
         sender.want(False)
 
-        _keep_sending(sender, lambda: False, within_s=0.3)
+        _keep_sending(sender)
 
         assert listening.holder is None
         assert not [message for message in heard.messages if "landscape" in message]
@@ -528,7 +532,7 @@ class TestASendersSide:
     def test_a_sender_that_lets_go_hangs_up(self, listening, heard):
         sender = _a_sender(listening, "main")
         sender.want(True)
-        _keep_sending(sender, lambda: listening.holder == "main")
+        _send_until(sender, lambda: listening.holder == "main")
 
         sender.want(False)
 
@@ -539,16 +543,12 @@ class TestASendersSide:
         older, newer = _a_sender(listening, "portrait"), _a_sender(listening, "main")
         older.want(True)
         newer.want(True)
-        _keep_sending(older, lambda: listening.holder == "portrait")
+        _send_until(older, lambda: listening.holder == "portrait")
 
-        _keep_sending(newer, lambda: listening.holder == "main")
+        _send_until(newer, lambda: listening.holder == "main")
         written.so_far()
 
-        def both_go_on_sending():
-            older.send("L01000I100")
-            return False
-
-        _keep_sending(newer, both_go_on_sending, within_s=0.5)
+        _keep_sending(newer, older)
 
         assert listening.holder == "main"
         assert {sender for sender, _line in written.so_far()} == {"main"}
@@ -559,17 +559,17 @@ class TestASendersSide:
             self, listening):
         sender = _a_sender(listening, "portrait")
         sender.want(True)
-        _keep_sending(sender, lambda: listening.holder == "portrait")
+        _send_until(sender, lambda: listening.holder == "portrait")
 
         listening.kick("The park")
-        _keep_sending(sender, lambda: False, within_s=0.5)
+        _keep_sending(sender)
         silent = listening.holder is None
 
         sender.want(False)
         sender.want(True)
 
         assert silent
-        assert _keep_sending(sender, lambda: listening.holder == "portrait")
+        _send_until(sender, lambda: listening.holder == "portrait")
         sender.close()
 
     def test_a_sender_whose_broker_went_away_connects_again_a_moment_later(self):
@@ -580,7 +580,7 @@ class TestASendersSide:
         port = first.address[1]
         sender = Osr2Sender("genau", port=port, clock=clock)
         sender.want(True)
-        _keep_sending(sender, lambda: first.holder == "genau")
+        _send_until(sender, lambda: first.holder == "genau")
         first.close()
         again = Osr2Slot(port=port, logger=logging.getLogger(_LOGGER),
                          start_thread=start_daemon_thread)
@@ -590,7 +590,7 @@ class TestASendersSide:
                 clock.now += Osr2Sender.DIAL_AGAIN_AFTER_S / 4
                 return again.holder == "genau"
 
-            assert _keep_sending(sender, a_while_later)
+            _send_until(sender, a_while_later)
         finally:
             sender.close()
             again.close()
@@ -602,7 +602,7 @@ class TestASendersSide:
         clock = Clock()
         sender = Osr2Sender("main", port=port, clock=clock)
         sender.want(True)
-        _keep_sending(sender, lambda: False, within_s=0.3)
+        _keep_sending(sender)
         listening = Osr2Slot(port=port, logger=logging.getLogger(_LOGGER),
                              start_thread=start_daemon_thread)
         listening.start()
@@ -611,7 +611,7 @@ class TestASendersSide:
                 clock.now += Osr2Sender.DIAL_AGAIN_AFTER_S
                 return listening.holder == "main"
 
-            assert _keep_sending(sender, a_while_later)
+            _send_until(sender, a_while_later)
         finally:
             sender.close()
             listening.close()
@@ -619,12 +619,12 @@ class TestASendersSide:
     def test_a_closed_sender_never_reaches_the_osr2_again(self, listening, heard):
         sender = _a_sender(listening, "portrait")
         sender.want(True)
-        _keep_sending(sender, lambda: listening.holder == "portrait")
+        _send_until(sender, lambda: listening.holder == "portrait")
 
         sender.close()
         _the_log_says(heard, "let go")
         sender.want(False)
         sender.want(True)
-        _keep_sending(sender, lambda: False, within_s=0.5)
+        _keep_sending(sender)
 
         assert listening.holder is None

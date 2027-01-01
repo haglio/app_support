@@ -11,9 +11,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from eventually import eventually
 from process_trees import (
     LIFESPAN_S,
+    LOOK_EVERY_S,
     PROMPTLY_S,
     TO_START_S,
     ALauncherAndItsChild,
@@ -28,6 +28,7 @@ from app_support.subprocess_utils import (
     run_process_tree,
     tie_to_this_process,
 )
+from app_support.threading_utils import wait_until
 
 _windows_half = pytest.mark.skipif(
     not hasattr(subprocess, "STARTUPINFO"),
@@ -163,13 +164,13 @@ def test_a_child_tied_to_this_process_ends_with_what_it_started_the_moment_this_
         return [process for process in processes.running() if marker in process.cmdline and process.pid != tier.pid]
 
     try:
-        assert eventually(started.exists, within_s=TO_START_S), "the tied child never started one of its own"
+        wait_until(started.exists)
         assert len(tied()) == 2
     finally:
         tier.kill()
         tier.wait()
 
-    assert eventually(lambda: not tied(), within_s=PROMPTLY_S)
+    wait_until(lambda: not tied(), interval=LOOK_EVERY_S)
 
 
 def test_a_tied_child_comes_back_with_the_job_that_can_free_it_later(monkeypatch):

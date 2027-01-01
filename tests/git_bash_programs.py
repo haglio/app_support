@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-import contextlib
-import os
 import shutil
-import signal
 import subprocess
-import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+from process_trees import LOOK_EVERY_S
+
 from app_support import processes
+from app_support.threading_utils import wait_until
 
 
 def git_bash() -> Path:
@@ -21,13 +20,15 @@ def git_bash() -> Path:
     raise AssertionError("no Git Bash beside the git on PATH")
 
 
-def waited_for(fits: Callable[[processes.Process], object], what: str) -> processes.Process:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if found := [process for process in processes.running() if fits(process)]:
-            return found[0]
-        time.sleep(0.05)
-    raise AssertionError(f"{what} never showed among the running processes")
+def waited_for(fits: Callable[[processes.Process], object]) -> processes.Process:
+    found: list[processes.Process] = []
+
+    def one_shows() -> bool:
+        found.extend(process for process in processes.running() if fits(process))
+        return bool(found)
+
+    wait_until(one_shows, interval=LOOK_EVERY_S)
+    return found[0]
 
 
 class GitBashPrograms:
@@ -44,7 +45,7 @@ class GitBashPrograms:
         # On Windows, Git Bash's runtime has not set up the program's environment until the program has said running.
         said_running = shell.stdout.readline()
         assert said_running
-        self._programs.append(waited_for(lambda process: f"{mark}-it" in process.cmdline, mark))
+        self._programs.append(waited_for(lambda process: f"{mark}-it" in process.cmdline))
         return shell, self._programs[-1]
 
     def close(self) -> None:
@@ -58,10 +59,5 @@ class GitBashPrograms:
 
 
 def _ended(program: processes.Process) -> None:
-    deadline = time.monotonic() + 10
-    while (program.pid, program.started) in {(p.pid, p.started) for p in processes.running()}:
-        if time.monotonic() > deadline:
-            with contextlib.suppress(OSError):
-                os.kill(program.pid, signal.SIGTERM)
-            raise AssertionError(f"{program.cmdline} went on after its input closed")
-        time.sleep(0.05)
+    wait_until(lambda: (program.pid, program.started) not in {(p.pid, p.started) for p in processes.running()},
+               interval=LOOK_EVERY_S)
