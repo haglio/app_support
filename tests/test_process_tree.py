@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from unittest.mock import patch
 
 import pytest
-from eventually import eventually
-from process_trees import PROMPTLY_S, TO_START_S, ALauncherAndItsChild
+from process_trees import LOOK_EVERY_S, ALauncherAndItsChild
 
 from app_support.processes import kill_process_tree
+from app_support.threading_utils import wait_until
 
 
 @dataclass
@@ -123,11 +123,11 @@ def test_a_real_process_and_everything_it_started_end():
     started = subprocess.Popen(launcher.command, env={**os.environ, **launcher.env},
                                creationflags=subprocess.CREATE_NO_WINDOW)
     try:
-        assert eventually(launcher.has_started_its_child, within_s=TO_START_S)
+        wait_until(launcher.has_started_its_child, interval=LOOK_EVERY_S)
 
         kill_process_tree(started.pid)
 
-        assert eventually(lambda: not launcher.left_running(), within_s=PROMPTLY_S)
+        wait_until(lambda: not launcher.left_running(), interval=LOOK_EVERY_S)
     finally:
         if started.poll() is None:
             started.kill()

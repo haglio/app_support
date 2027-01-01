@@ -4,9 +4,9 @@ import sys
 
 import pytest
 from desktop_of_its_own import DesktopOfItsOwn
-from eventually import eventually
 
 from app_support import processes
+from app_support.threading_utils import wait_until
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="a desktop of its own")
 STARTS_ONE_THAT_STAYS_AND_ENDS = (
@@ -22,7 +22,7 @@ def test_what_a_process_left_running_on_it_is_ended_when_it_closes(tmp_path):
     try:
         child = desktop.start([sys._base_executable, "-c", STARTS_ONE_THAT_STAYS_AND_ENDS, str(left_running)])
         assert desktop.ended_within(child, 30)
-        assert eventually(left_running.exists, within_s=30)
+        wait_until(left_running.exists)
     finally:
         desktop.close()
 

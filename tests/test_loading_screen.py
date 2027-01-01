@@ -10,9 +10,9 @@ import zlib
 from pathlib import Path
 
 import pytest
-from eventually import eventually
 
 from app_support import loading_screen, production_update, win32
+from app_support.threading_utils import wait_until
 
 
 class TestWhereTheLauncherAndTheAppMeet:
@@ -496,10 +496,9 @@ class TestTheLoadingScreenItself:
         place = loading_screen.MeetingPlace(tmp_path / "branch" / "screen", ("Updating Example...",), kept)
 
         pid = self.start(place, tmp_path / "example", desktop_of_its_own)
-        came_up = eventually(lambda: place.standing() is not None)
+        wait_until(lambda: place.standing() is not None)
         place.say_taken()
 
-        assert came_up
         assert desktop_of_its_own.ended_within(pid, 10)
 
     def test_it_comes_up_moves_its_bar_for_an_update_and_goes_once_the_app_takes_over(
@@ -508,14 +507,13 @@ class TestTheLoadingScreenItself:
         checkout = tmp_path / "example"
 
         pid = self.start(place, checkout, desktop_of_its_own)
-        came_up = eventually(lambda: place.standing() is not None)
+        wait_until(lambda: place.standing() is not None)
         (checkout / ".git" / production_update.PROGRESS).write_text(json.dumps(
             {"steps": [["installing its libraries", 2.0]], "step": 0, "since": time.time(), "pid": os.getpid(),
              "started": win32.process_started(os.getpid())}), encoding="utf-8")
-        moved = eventually(lambda: (place.standing() or loading_screen.Shown(0, 0, 0.0)).fraction > 0)
+        wait_until(lambda: (place.standing() or loading_screen.Shown(0, 0, 0.0)).fraction > 0)
         place.say_taken()
 
-        assert (came_up, moved) == (True, True)
         assert desktop_of_its_own.ended_within(pid, 10)
         assert place.standing() is None
 
@@ -524,13 +522,13 @@ class TestTheLoadingScreenItself:
         place = self.a_place_with_snapshots(tmp_path)
 
         pid = self.start(place, tmp_path / "example", desktop_of_its_own)
-        came_up = eventually(lambda: desktop_of_its_own.shows_a_window_over_every_other() is not None)
+        wait_until(lambda: desktop_of_its_own.shows_a_window_over_every_other() is not None)
         over_every_window_while_waiting = desktop_of_its_own.shows_a_window_over_every_other()
         (place.folder / loading_screen.STARTED).touch()
-        made_way = eventually(lambda: desktop_of_its_own.shows_a_window_over_every_other() is False)
+        wait_until(lambda: desktop_of_its_own.shows_a_window_over_every_other() is False)
         place.say_taken()
 
-        assert (came_up, over_every_window_while_waiting, made_way) == (True, True, True)
+        assert over_every_window_while_waiting
         assert desktop_of_its_own.ended_within(pid, 10)
 
     def test_it_comes_up_on_the_monitor_the_app_keeps_its_window_on(self, tmp_path, desktop_of_its_own):
@@ -540,12 +538,11 @@ class TestTheLoadingScreenItself:
         place.say_where_the_app_comes_up(loading_screen.AppWindow(kept_on=kept.area))
 
         pid = self.start(place, tmp_path / "example", desktop_of_its_own)
-        came_up = eventually(lambda: place.standing() is not None)
+        wait_until(lambda: place.standing() is not None)
         stood = place.standing()
         place.say_taken()
 
         x, y, width, height = kept.work_area
-        assert came_up
         assert (stood.left, stood.top) == (x + (width - 40) // 2, y + (height - 20) // 2)
         assert desktop_of_its_own.ended_within(pid, 10)
 

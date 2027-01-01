@@ -12,9 +12,10 @@ from collections.abc import Callable
 from functools import partial
 
 import pytest
-from eventually import eventually
+from process_trees import LIFESPAN_S
 from windows_never_shown import _a_window_never_shown
 
+from app_support.threading_utils import wait_until
 from app_support.win32 import (
     _PROPERTYKEY,
     _PROPVARIANT,
@@ -1177,11 +1178,11 @@ kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), subprocess.ABOVE_NORMAL_
 print(kernel32.GetPriorityClass(kernel32.GetCurrentProcess()), flush=True)
 """
 
-_HOLDS_ITSELF_AND_LEAVES_ONE_RUNNING = """
+_HOLDS_ITSELF_AND_LEAVES_ONE_RUNNING = f"""
 import subprocess, sys
 from app_support.win32 import a_job_ending_with_this_process
 a_job_ending_with_this_process()
-print(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+print(subprocess.Popen([sys.executable, "-c", "import time; time.sleep({LIFESPAN_S})"],
                        creationflags=subprocess.CREATE_NO_WINDOW).pid, flush=True)
 sys.stdin.readline()
 """
@@ -1202,7 +1203,7 @@ class TestAJobObjectOnWindows:
             with JobObject(int(child._handle), processes_end_with_it=True):
                 pass
 
-            assert eventually(lambda: child.poll() is not None, within_s=10)
+            wait_until(lambda: child.poll() is not None)
 
     def test_a_job_told_to_let_its_processes_outlive_it_leaves_them_running_when_let_go(self):
         with _running(_SAYS_IT_IS_STILL_THERE_WHEN_TOLD) as child:
@@ -1218,7 +1219,7 @@ class TestAJobObjectOnWindows:
                 _go_on(child)
                 broke_away = int(child.stdout.readline())
 
-            assert eventually(lambda: child.poll() is not None, within_s=10)
+            wait_until(lambda: child.poll() is not None)
             assert process_started(broke_away) is not None
 
     def test_a_process_in_a_job_held_to_a_priority_class_cannot_raise_itself_out_of_it(self):
@@ -1235,7 +1236,7 @@ class TestAJobObjectOnWindows:
 
             holder.stdin.close()
 
-        assert eventually(lambda: process_started(left) is None, within_s=10)
+        wait_until(lambda: process_started(left) is None)
 
     def test_a_job_counts_the_processor_time_its_processes_spent(self):
         with _running(_SPINS_FOR_A_THIRD_OF_A_SECOND) as worker, JobObject(int(worker._handle)) as job:
@@ -1657,8 +1658,7 @@ class TestTheBusySecondsOfAThread:
         busy = threading.Thread(target=spin, daemon=True)
         busy.start()
         before = busy_seconds_of_thread(busy.native_id)
-        while busy_seconds_of_thread(busy.native_id) <= before:
-            pass
+        wait_until(lambda: busy_seconds_of_thread(busy.native_id) > before)
         done.set()
         busy.join()
 

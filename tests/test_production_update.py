@@ -10,12 +10,12 @@ import time
 from pathlib import Path, PureWindowsPath
 
 import pytest
-from eventually import eventually
-from process_trees import PROMPTLY_S, TO_START_S, ALauncherAndItsChild, within
+from process_trees import LOOK_EVERY_S, PROMPTLY_S, ALauncherAndItsChild, within
 from production_machine import Machine, a_process, before_launch, bring_up, git, keep_up, pins, spec
 
 from app_support import json_store, launcher, processes, production_update, windows_settings
 from app_support.production_update import Outcome
+from app_support.threading_utils import wait_until
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Win32's file sharing and processes")
 GENERIC_READ = 0x80000000
@@ -1278,20 +1278,12 @@ class TestFindingWhatRunsFromAVenv:
             child.kill()
             child.wait()
 
-    @staticmethod
-    def _found(venvs, *, whose=lambda process, among: processes.HIS) -> set[int]:
-        deadline = time.monotonic() + 10
-        while True:
-            found = {process.pid for process in production_update.running_from(venvs, whose=whose)}
-            if found or time.monotonic() > deadline:
-                return found
-            time.sleep(0.05)
-
     def test_a_program_naming_a_file_in_the_venv_runs_from_it(self, started, tmp_path):
         venv = tmp_path / "app" / ".venv"
         child = started(str(venv / "Scripts" / "python.exe"))
 
-        assert child.pid in self._found([venv])
+        wait_until(lambda: child.pid in {process.pid for process in production_update.running_from(
+            [venv], whose=lambda process, among: processes.HIS)}, interval=LOOK_EVERY_S)
 
     def test_a_venv_whose_name_starts_the_same_is_another_venv(self, started, tmp_path):
         started(str(tmp_path / "app" / ".venv2" / "Scripts" / "python.exe"))
@@ -1509,14 +1501,14 @@ class TestStartingAnAppAgainThroughItsLauncher:
         ending = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.readline()"], stdin=subprocess.PIPE)
         try:
             production_update.start_again_after(ending.pid, launcher)
-            assert eventually(lambda: _is_running_with(str(launcher)), within_s=TO_START_S)
+            wait_until(lambda: _is_running_with(str(launcher)), interval=LOOK_EVERY_S)
             time.sleep(_CHANCE_TO_START_TOO_EARLY_S)
             started_too_early = ran.exists()
         finally:
             ending.communicate(b"end\n")
 
         assert not started_too_early
-        assert eventually(ran.exists, within_s=TO_START_S)
+        wait_until(ran.exists)
 
     @windows_only
     def test_the_wait_runs_on_the_plain_interpreter_never_out_of_the_apps_venv(self, tmp_path):

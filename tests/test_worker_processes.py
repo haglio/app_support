@@ -9,6 +9,7 @@ from consumer_runs import run_pytest_in
 
 from app_support import win32, worker_processes
 from app_support.computer_load import ComputerSeconds
+from app_support.threading_utils import wait_until
 
 _SAYS_IT_RUNS_BELOW_NORMAL = """\
 import ctypes
@@ -233,8 +234,7 @@ def test_the_watch_keeps_the_least_commit_the_computer_had_free():
     watch = worker_processes.CommitWatch(read=lambda: next(readings, (7, 9)), tick=0.001)
 
     watch.start()
-    while watch.least_free_lately() != (2, 9):
-        time.sleep(0.001)
+    wait_until(lambda: watch.least_free_lately() == (2, 9))
     watch.stop()
 
     assert not watch.is_alive()

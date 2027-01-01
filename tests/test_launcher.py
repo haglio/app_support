@@ -19,7 +19,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from eventually import eventually
 from production_machine import IDENTIFIED, git
 
 from app_support import (
@@ -37,6 +36,7 @@ from app_support.launcher import (
     launchers,
     run_under_script_host,
 )
+from app_support.threading_utils import wait_until
 
 
 def _checkout(tmp_path: Path, specs: str, name: str = "example") -> Path:
@@ -909,7 +909,7 @@ class TestALaunch:
         script = _rehearsal_of(_rendered(checkout))
 
         with _start_rehearsal(script) as rehearsal:
-            eventually((checkout / "rehearsal.ran").exists, within_s=30)
+            wait_until((checkout / "rehearsal.ran").exists)
             time.sleep(0.6)
             (checkout / "state" / "example.ready").write_text("ready\n", encoding="utf-8")
             output, _ = rehearsal.communicate(timeout=30)
@@ -1262,7 +1262,7 @@ class TestTheUpdateBeforeALaunch:
         script = _rehearsal_of(_rendered(checkout), child="    WScript.Sleep 3000")
 
         with _start_rehearsal(script) as rehearsal:
-            eventually((checkout / "rehearsal.ran").exists, within_s=30)
+            wait_until((checkout / "rehearsal.ran").exists)
             with pytest.raises(production_update.Busy), production_update.the_turn(checkout, wait_s=0.5):
                 pass
             output, _ = rehearsal.communicate(timeout=30)
@@ -1425,7 +1425,7 @@ class TestTheLoadingScreenAtTheClick:
         launch = desktop_of_its_own.start([str(host), "//Nologo", str(_rendered(checkout))])
 
         assert desktop_of_its_own.ended_within(launch, 30)
-        assert eventually((_screen_of(checkout) / loading_screen.ENDED).exists, within_s=30)
+        wait_until((_screen_of(checkout) / loading_screen.ENDED).exists)
         said = {path.name for path in _screen_of(checkout).iterdir()}
         assert {loading_screen.UPDATED, loading_screen.STARTED} <= said
 
@@ -1527,7 +1527,7 @@ class TestARebaseOfTheFolderItRuns:
             opening=b"", full=b"", updating=[], bar=(0, 0, 1, 1))
 
         with _rehearsing(_rehearsal_of(_rendered(worktree))) as rehearsal:
-            eventually((_screen_of(worktree) / loading_screen.UPDATED).exists, within_s=30)
+            wait_until((_screen_of(worktree) / loading_screen.UPDATED).exists)
             (_screen_of(worktree) / loading_screen.CANCELED).touch()
             rehearsal.communicate(timeout=30)
 
